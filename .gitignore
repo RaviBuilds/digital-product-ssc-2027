@@ -52,3 +52,6 @@ next-env.d.ts
 **/.wrangler/
 !.env.example
 !.env.staging.example
+
+# Paid product files. Never commit these (the GitHub repo is public).
+/release-files/
