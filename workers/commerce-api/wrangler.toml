@@ -106,3 +106,39 @@ bucket_name = "phixl-digital-products-staging"
 
 # [env.staging.triggers]
 # crons = ["*/5 * * * *"]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# PRODUCTION. Deploy with: npx wrangler deploy --env production   (the top-level block above is the local-dev default and
+# must never be deployed: it says ENVIRONMENT = "development"). Test Mode only until the owner approves Live Mode.
+# Secrets are set with `wrangler secret put <NAME> --env production` and never written here.
+# No cron trigger: add [env.production.triggers] only after written approval.
+# ---------------------------------------------------------------------------------------------------------------------
+[env.production]
+name = "phixl-commerce-api"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+RAZORPAY_MODE = "test"
+OTP_TTL_MINUTES = "10"
+OTP_MAX_ATTEMPTS = "5"
+DOWNLOAD_TOKEN_TTL_HOURS = "72"
+DOWNLOAD_MAX_COUNT = "10"
+# Set to the custom domain (https://api.phixl.online) once it is attached. Customer emails contain links built from this value.
+PUBLIC_API_BASE_URL = "https://phixl-commerce-api.write2ravi14.workers.dev"
+FULFILMENT_MAX_ATTEMPTS = "8"
+FULFILMENT_RETRY_BASE_SECONDS = "60"
+FULFILMENT_RETRY_MAX_SECONDS = "3600"
+FULFILMENT_LEASE_SECONDS = "120"
+FULFILMENT_BATCH_SIZE = "10"
+EMAIL_MAX_MESSAGE_BYTES = "40000000"
+EMAIL_MAX_ATTACHMENT_BYTES = "10485760"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "phixl-commerce"
+database_id = "0bc55d32-4b7e-4de3-9976-c6dc07484d47"
+migrations_dir = "migrations"
+
+[[env.production.r2_buckets]]
+binding = "FILES"
+bucket_name = "phixl-digital-products"

@@ -44,20 +44,21 @@ export function loadStagingConfig() {
   const text = readFileSync(join(WORKER, "wrangler.toml"), "utf8");
   const s = parseWranglerToml(text);
   const top = s[0].items;
-  const prodDb = first(s, "d1_databases") ?? {};
-  const prodR2 = first(s, "r2_buckets") ?? {};
+  const prodDb = first(s, "env.production.d1_databases") ?? first(s, "d1_databases") ?? {};
+  const prodR2 = first(s, "env.production.r2_buckets") ?? first(s, "r2_buckets") ?? {};
   const stg = first(s, "env.staging") ?? {};
   const stgVars = first(s, "env.staging.vars") ?? {};
   const stgDb = first(s, "env.staging.d1_databases") ?? {};
   const stgR2 = first(s, "env.staging.r2_buckets") ?? {};
   return {
-    worker: { production: top.name, staging: stg.name },
+    worker: { production: first(s, "env.production")?.name ?? top.name, staging: stg.name },
     d1: { productionName: prodDb.database_name, productionId: prodDb.database_id, stagingName: stgDb.database_name, stagingId: stgDb.database_id },
     r2: { production: prodR2.bucket_name, staging: stgR2.bucket_name },
     vars: stgVars,
+    prodVars: first(s, "env.production.vars"),
     // An active trigger needs an uncommented section header at the start of a line. Commented examples do not count.
     activeCronOnStaging: /^\[env\.staging\.triggers\]/m.test(text),
-    activeCronOnProduction: /^\[triggers\]/m.test(text),
+    activeCronOnProduction: /^\[triggers\]/m.test(text) || /^\[env\.production\.triggers\]/m.test(text),
   };
 }
 
@@ -75,6 +76,8 @@ export function checkStagingConfig(cfg, { requireDeployed = true } = {}) {
   if (cfg.vars.ENVIRONMENT !== "staging") bad('env.staging.vars.ENVIRONMENT must be "staging".');
   if (cfg.vars.RAZORPAY_MODE !== "test") bad('env.staging.vars.RAZORPAY_MODE must be "test".');
   if (!/^[^\s@,]+@[^\s@,]+$/.test((cfg.vars.STAGING_EMAIL_ALLOWLIST ?? "").split(/[,\s]+/)[0] ?? "")) bad("env.staging.vars.STAGING_EMAIL_ALLOWLIST must list at least one address (an empty list blocks every email).");
+  if (cfg.prodVars && cfg.prodVars.ENVIRONMENT !== "production") bad('env.production.vars.ENVIRONMENT must be "production".');
+  if (cfg.prodVars && cfg.prodVars.RAZORPAY_MODE !== "test") bad('env.production.vars.RAZORPAY_MODE must stay "test" until Live Mode is approved.');
   if (cfg.activeCronOnStaging) bad("A cron trigger is active on staging. Enable it only deliberately (docs/PHASE_2D_1_STAGING_REPORT.md).");
   if (cfg.activeCronOnProduction) bad("A cron trigger is active on the production Worker. It must stay disabled until approved.");
   if (requireDeployed) {

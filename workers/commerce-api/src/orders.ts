@@ -21,7 +21,7 @@ import { tryConsume } from "./rateLimit";
 import { hmacHex, randomId } from "./security";
 
 /** Version of the Terms and Refund Policy shown at checkout. Bump when either document changes. */
-export const POLICY_VERSION = "terms-refund-v1";
+export const POLICY_VERSION = "terms-refund-v2";
 
 /** The order-status capability token is short lived. After this the customer relies on the emailed download links. */
 export const STATUS_TOKEN_TTL_MS = 24 * 3600_000;
