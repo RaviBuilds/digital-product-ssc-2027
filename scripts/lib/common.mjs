@@ -125,7 +125,7 @@ export function openD1(target) {
       close: () => db.close(),
     };
   }
-  const envArgs = target === "staging" ? ["--env", "staging"] : [];
+  const envArgs = target === "staging" ? ["--env", "staging"] : target === "production" ? ["--env", "production"] : [];
   const exec = (sql) => {
     const r = wrangler(["d1", "execute", "DB", "--remote", ...envArgs, "--json", "--command", sql]);
     if (r.status !== 0) stop(1, `wrangler d1 execute failed:\n${r.stderr.split("\n").slice(-6).join("\n")}`);
@@ -162,5 +162,5 @@ export function openD1(target) {
 }
 
 export function r2Args(target) {
-  return target === "local" ? ["--local"] : target === "staging" ? ["--remote", "--env", "staging"] : ["--remote"];
+  return target === "local" ? ["--local"] : target === "staging" ? ["--remote", "--env", "staging"] : ["--remote", "--env", "production"];
 }
