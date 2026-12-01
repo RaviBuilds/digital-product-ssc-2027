@@ -1,0 +1,108 @@
+name = "phixl-commerce-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Custom domain is attached in the Cloudflare dashboard (or uncomment once DNS is ready).
+# It only adds api.phixl.online and never touches the root phixl.online records.
+# routes = [{ pattern = "api.phixl.online", custom_domain = true }]
+
+[vars]
+ENVIRONMENT = "development"
+RAZORPAY_MODE = "test"
+OTP_TTL_MINUTES = "10"
+OTP_MAX_ATTEMPTS = "5"
+DOWNLOAD_TOKEN_TTL_HOURS = "72"
+DOWNLOAD_MAX_COUNT = "10"
+# Phase 2D. Origin used to build download links in emails. Never taken from a request header in production.
+PUBLIC_API_BASE_URL = "http://localhost:8787"
+# Fulfilment outbox. Retry delay = min(RETRY_MAX, RETRY_BASE * 2^(attempt-1)) seconds. With these defaults the delays are
+# 1, 2, 4, 8, 16, 32 minutes then 60: all attempts fit well inside Resend's 24 hour idempotency window.
+FULFILMENT_MAX_ATTEMPTS = "8"
+FULFILMENT_RETRY_BASE_SECONDS = "60"
+FULFILMENT_RETRY_MAX_SECONDS = "3600"
+FULFILMENT_LEASE_SECONDS = "120"
+FULFILMENT_BATCH_SIZE = "10"
+# Resend allows 40 MB per email after Base64. The Worker uses 85% of this as its budget (see src/confirmationEmail.ts).
+EMAIL_MAX_MESSAGE_BYTES = "40000000"
+# Raw attachment bytes held in Worker memory at once. Larger files are sent as secure links instead.
+EMAIL_MAX_ATTACHMENT_BYTES = "10485760"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "phixl-commerce"
+# Replace after running: npx wrangler d1 create phixl-commerce
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Private bucket. It has no public access, no custom domain and no r2.dev URL; files leave only through GET /v1/download.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "phixl-digital-products"
+
+# Secrets are NOT defined here. See docs/PHIXL_COMMERCE_ARCHITECTURE.md and docs/PHASE_2D_FULFILMENT_REPORT.md for `wrangler secret put` commands.
+# Phase 2D adds DOWNLOAD_TOKEN_SECRET (already declared in Env) as a REQUIRED secret for fulfilment and downloads.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Scheduled runs (reconciliation of pending payments + the fulfilment outbox). NOT ACTIVE.
+#
+# Do not enable this on production until it has run on staging and the Phase 2D report's staging checks have passed.
+#   crons = ["*/5 * * * *"]   -> 288 runs per day, about 8,640 per month, per Worker.
+# Cost and limits (verify against https://developers.cloudflare.com/workers/platform/limits/ and /pricing/ before enabling):
+#   - A Cron Trigger invocation counts as one Worker request, like any other invocation. 5-minute spacing is well below
+#     the free plan's daily request allowance on its own, but each run also performs D1 reads/writes and R2 reads, which have their own limits.
+#   - An idle run is two cheap D1 statements (fail-exhausted sweep + claim that finds nothing) plus the reconcile query.
+#   - A run that sends mail reads the attachments from R2 and Base64-encodes them in the Worker. That is CPU-heavy for large
+#     files; measure on staging with real file sizes before relying on it (see EMAIL_MAX_ATTACHMENT_BYTES).
+#   - Latency: the outbox is also nudged right after payment confirmation and by status polling, so the schedule is
+#     the RETRY backstop. 5 minutes is enough for that. Use a longer interval to spend less.
+# [triggers]
+# crons = ["*/5 * * * *"]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Staging: an isolated Worker, isolated D1 and an isolated private bucket. Test Mode keys only. Nothing here is created yet.
+# Bindings and vars are NOT inherited by an environment, so they are repeated. Never put a production id in this section:
+# `npm run staging:check` (repo root) fails if it equals the production one.
+#   npx wrangler d1 create phixl-commerce-staging       -> put the new id below
+#   npx wrangler r2 bucket create phixl-digital-products-staging
+# Secrets are set per environment: `npx wrangler secret put NAME --env staging` (see docs/STAGING_RESOURCE_INVENTORY.md).
+# Optional custom domain, only if the zone is on Cloudflare and you accept adding ONE hostname (it never touches root records):
+#   routes = [{ pattern = "api-staging.phixl.online", custom_domain = true }]
+# Otherwise use the workers.dev URL: https://phixl-commerce-api-staging.<your-subdomain>.workers.dev
+[env.staging]
+name = "phixl-commerce-api-staging"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+RAZORPAY_MODE = "test"
+OTP_TTL_MINUTES = "10"
+OTP_MAX_ATTEMPTS = "5"
+DOWNLOAD_TOKEN_TTL_HOURS = "72"
+DOWNLOAD_MAX_COUNT = "10"
+# Replace with the staging Worker's HTTPS origin (the workers.dev host, or a staging custom domain you own).
+PUBLIC_API_BASE_URL = "https://phixl-commerce-api-staging.write2ravi14.workers.dev"
+FULFILMENT_MAX_ATTEMPTS = "8"
+FULFILMENT_RETRY_BASE_SECONDS = "60"
+FULFILMENT_RETRY_MAX_SECONDS = "3600"
+FULFILMENT_LEASE_SECONDS = "120"
+FULFILMENT_BATCH_SIZE = "10"
+EMAIL_MAX_MESSAGE_BYTES = "40000000"
+EMAIL_MAX_ATTACHMENT_BYTES = "10485760"
+# The Worker refuses to email anyone else on staging. An empty value blocks every email. Comma separated.
+STAGING_EMAIL_ALLOWLIST = "write2ravi14@gmail.com"
+# Extra browser origins allowed to call the staging API (for example the Cloudflare Pages preview URL). Ignored in production.
+# Product domains from D1 (staging-ssc.phixl.online) are allowed automatically.
+EXTRA_ALLOWED_ORIGINS = "https://phixl-staging.pages.dev"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "phixl-commerce-staging"
+database_id = "68a6f276-2fa0-4268-a09b-6c2b8f7e10f7"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "FILES"
+bucket_name = "phixl-digital-products-staging"
+
+# [env.staging.triggers]
+# crons = ["*/5 * * * *"]

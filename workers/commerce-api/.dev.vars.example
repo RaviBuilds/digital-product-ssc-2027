@@ -1,0 +1,12 @@
+# Copy to .dev.vars for local development. Placeholders only. Never commit .dev.vars.
+# Razorpay TEST MODE keys only (rzp_test_...). The Worker refuses RAZORPAY_MODE other than "test" and any rzp_live_ key.
+RAZORPAY_KEY_ID=rzp_test_REPLACE_ME
+RAZORPAY_KEY_SECRET=REPLACE_ME
+RAZORPAY_WEBHOOK_SECRET=REPLACE_ME_DIFFERENT_FROM_KEY_SECRET
+RESEND_API_KEY=re_REPLACE_ME
+OTP_HASH_SECRET=REPLACE_WITH_RANDOM_32_BYTES_HEX
+DOWNLOAD_TOKEN_SECRET=REPLACE_WITH_RANDOM_32_BYTES_HEX
+
+# Phase 2D (optional locally). PUBLIC_API_BASE_URL and the FULFILMENT_* / EMAIL_* limits are plain vars in wrangler.toml, not secrets.
+# FULFILMENT_EMAIL_MODE=dryrun accepts fulfilment email without calling Resend. It only works while ENVIRONMENT=development.
+FULFILMENT_EMAIL_MODE=dryrun

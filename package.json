@@ -1,0 +1,37 @@
+{
+  "name": "phixl-digital-store",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "seed:sql": "node --experimental-strip-types scripts/seed-products.mjs",
+    "test:worker": "npm --prefix workers/commerce-api test",
+    "check:api": "node scripts/check-product-api.mjs",
+    "reconcile:test-payment": "node scripts/reconcile-test-payment.mjs",
+    "fixtures:local": "node --experimental-strip-types scripts/fixtures-local.mjs",
+    "upload:assets": "node scripts/upload-release-assets.mjs",
+    "release": "node scripts/release-admin.mjs",
+    "fulfilment": "node --experimental-strip-types scripts/fulfilment-admin.mjs",
+    "fulfilment:process": "node scripts/fulfilment-process.mjs",
+    "staging:check": "node scripts/staging-check.mjs",
+    "staging:seed": "node --experimental-strip-types scripts/staging-seed.mjs"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
