@@ -17,8 +17,13 @@
  *   4. build the email, attach what fits the provider limit, link everything.
  *   5. re-check eligibility again immediately before sending (narrows the refund race), then send with an idempotency key.
  *   6. mark the job sent. A temporary error schedules a retry with exponential backoff; the order is never touched.
+ *
+ * A 'refund_confirmation' job (one per Razorpay refund, enqueued by the refund.processed handler) skips steps 1-5: the order is
+ * refunded by definition, so there is nothing to check, no token and no attachment. It reads the refund row and sends the
+ * bilingual refund email with the idempotency key 'refund_confirmation:<refund id>:<epoch>'.
  */
 import { buildConfirmationEmail, bytesToBase64, parseProductEmailConfig, planAttachments } from "./confirmationEmail";
+import { buildRefundEmail } from "./refundEmail";
 import { buildDownloadUrl, ensureActiveToken, TokenError } from "./downloadTokens";
 import { EmailDeliveryError, type ConfirmationEmailProvider } from "./email";
 import { checkEligibility, isRefundCode, type Eligibility, type ManifestAsset } from "./eligibility";
@@ -86,8 +91,9 @@ export interface FulfilmentContext {
 interface ClaimedJob {
   id: string;
   order_id: string;
-  job_type: "order_confirmation" | "operator_resend";
+  job_type: "order_confirmation" | "operator_resend" | "refund_confirmation";
   job_key: string;
+  refund_id: string | null;
   attempts: number;
   idempotency_epoch: number;
 }
@@ -180,7 +186,66 @@ export function classifyEmailFailure(err: unknown): EmailFailure {
 const ineligible = (e: Extract<Eligibility, { ok: false }>): { kind: "cancelled" | "failed"; code: string } =>
   isRefundCode(e.code) ? { kind: "cancelled", code: e.code } : { kind: "failed", code: `ineligible_${e.code}` };
 
+interface RefundJobRow {
+  refund_id: string;
+  amount_paise: number;
+  currency: string;
+  order_reference: string;
+  customer_email: string;
+  order_status: string;
+  product_name: string;
+  config_json: string;
+}
+
+async function runRefundJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutcome> {
+  const row = job.refund_id
+    ? await ctx.db
+        .prepare(
+          `SELECT r.razorpay_refund_id AS refund_id, r.amount_paise, r.currency, o.order_reference, o.customer_email, o.status AS order_status,
+                  p.name AS product_name, p.config_json
+           FROM refunds r JOIN orders o ON o.id = r.order_id JOIN products p ON p.id = o.product_id
+           WHERE r.razorpay_refund_id = ?1 AND r.order_id = ?2`,
+        )
+        .bind(job.refund_id, job.order_id)
+        .first<RefundJobRow>()
+    : null;
+  if (!row) return settle(ctx, job, "failed", "refund_missing");
+
+  const cfg = parseProductEmailConfig(row.config_json, row.product_name);
+  const message = buildRefundEmail({
+    productName: row.product_name,
+    orderReference: row.order_reference,
+    refundId: row.refund_id,
+    amountPaise: row.amount_paise,
+    currency: row.currency,
+    fullRefund: row.order_status === "refunded",
+    supportEmail: cfg.supportEmail || cfg.replyTo,
+  });
+
+  let providerMessageId: string | null;
+  try {
+    const sent = await ctx.email.sendConfirmation({
+      to: row.customer_email,
+      from: cfg.fromAddress,
+      replyTo: cfg.replyTo || cfg.fromAddress,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      attachments: [],
+      idempotencyKey: `${job.job_key}:${job.idempotency_epoch}`,
+    });
+    providerMessageId = sent.messageId;
+  } catch (err) {
+    const f = classifyEmailFailure(err);
+    return settle(ctx, job, f.kind, f.code);
+  }
+  await ctx.db.prepare(MARK_JOB_SENT).bind(job.id, providerMessageId, null, ctx.now().toISOString()).run();
+  console.log(`[fulfilment] job=${job.id} type=${job.job_type} attempt=${job.attempts} outcome=sent`);
+  return "sent";
+}
+
 async function runJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutcome> {
+  if (job.job_type === "refund_confirmation") return runRefundJob(ctx, job);
   const { db, files, config } = ctx;
 
   // 1. Eligibility, from the database.

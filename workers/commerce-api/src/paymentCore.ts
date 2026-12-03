@@ -266,7 +266,19 @@ export const REVOKE_TOKENS_ON_FULL_REFUND = `UPDATE download_tokens SET revoked_
 WHERE order_id = ?1 AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM orders o WHERE o.id = ?1 AND o.status = 'refunded')`;
 
 export const CANCEL_JOBS_ON_FULL_REFUND = `UPDATE fulfilment_jobs SET status = 'cancelled', locked_until = NULL, lock_owner = NULL, last_error_code = 'order_refunded', updated_at = ?2
-WHERE order_id = ?1 AND status IN ('pending', 'processing', 'retry', 'failed') AND EXISTS (SELECT 1 FROM orders o WHERE o.id = ?1 AND o.status = 'refunded')`;
+WHERE order_id = ?1 AND job_type <> 'refund_confirmation' AND status IN ('pending', 'processing', 'retry', 'failed') AND EXISTS (SELECT 1 FROM orders o WHERE o.id = ?1 AND o.status = 'refunded')`;
+
+/**
+ * Refund confirmation email, one job per Razorpay refund. job_key = 'refund_confirmation:<refund id>' is unique, so a replayed
+ * or second event for the same refund inserts nothing, and the provider idempotency key is built from the same job key.
+ * It runs in the same batch as the refund row, so a recorded refund always has its job. A refund never cancels it.
+ * The WHERE clause is required by SQLite for INSERT ... SELECT ... ON CONFLICT.
+ */
+export const ENQUEUE_REFUND_CONFIRMATION_JOB = `INSERT INTO fulfilment_jobs (id, order_id, job_type, job_key, refund_id, status, attempts, next_attempt_at, created_at, updated_at)
+SELECT 'job_' || lower(hex(randomblob(12))), r.order_id, 'refund_confirmation', 'refund_confirmation:' || r.razorpay_refund_id, r.razorpay_refund_id, 'pending', 0, ?2, ?2, ?2
+FROM refunds r
+WHERE r.razorpay_refund_id = ?1
+ON CONFLICT DO NOTHING`;
 
 export function refundStatements(a: {
   newRefundRowId: string;
@@ -283,6 +295,7 @@ export function refundStatements(a: {
     { sql: APPLY_REFUND_TO_ORDER, params: [a.orderId, a.razorpayPaymentId, a.now] },
     { sql: REVOKE_TOKENS_ON_FULL_REFUND, params: [a.orderId, a.now] },
     { sql: CANCEL_JOBS_ON_FULL_REFUND, params: [a.orderId, a.now] },
+    { sql: ENQUEUE_REFUND_CONFIRMATION_JOB, params: [a.razorpayRefundId, a.now] },
   ];
 }
 

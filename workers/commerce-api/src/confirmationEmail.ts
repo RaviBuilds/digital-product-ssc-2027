@@ -100,7 +100,7 @@ export function parseProductEmailConfig(configJson: string, productName: string)
 // The customer email is written in simple Marathi with familiar English labels (Order Reference, Download, PDF, HTML ...).
 // It never contains an OTP, a payment secret or an R2 key.
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export const CONFIRMATION_GREETING = "नमस्कार! तुमचा PHIXL Digital Store मधील प्लॅनर तयार आहे.";
 export const CONFIRMATION_SUBJECT = "तुमची PHIXL खरेदी यशस्वी झाली — Download Links";
@@ -145,7 +145,7 @@ const formatDate = (iso: string | null): string => {
   if (!d || Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat("mr-IN-u-nu-latn", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(d);
 };
-const formatAmount = (paise: number, currency: string): string =>
+export const formatAmount = (paise: number, currency: string): string =>
   currency === "INR" ? `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : `${(paise / 100).toFixed(2)} ${currency}`;
 
 export function buildConfirmationEmail(i: ConfirmationInput): { subject: string; html: string; text: string } {

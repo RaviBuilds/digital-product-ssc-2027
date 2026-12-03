@@ -311,14 +311,17 @@ describe("outbox processing", () => {
 // ------------------------------------------------------------------------------------------------
 
 describe("refunds", () => {
-  it("full refund before processing cancels the job: no token, no email", async () => {
+  it("full refund before processing cancels the purchase job: no token, no purchase email (only the refund email)", async () => {
     const h = await harness();
     await h.verify();
     expect((await h.hook(h.refundEvent())).status).toBe(200);
     expect(h.one("SELECT status FROM orders WHERE id='ord_1'").status).toBe("refunded");
-    expect(jobs(h)[0]).toMatchObject({ status: "cancelled", last_error_code: "order_refunded" });
-    expect((await h.runOutbox()).claimed).toBe(0);
-    expect(h.mail.calls).toHaveLength(0);
+    expect(jobs(h)[0]).toMatchObject({ job_type: "order_confirmation", status: "cancelled", last_error_code: "order_refunded" });
+    // The only job left to run is the refund confirmation: no download links, no attachments.
+    expect((await h.runOutbox()).claimed).toBe(1);
+    expect(h.mail.calls).toHaveLength(1);
+    expect(h.mail.calls[0]).toMatchObject({ attachments: [] });
+    expect(h.mail.calls[0].subject).toContain("Refund Processed");
     expect(tokens(h)).toHaveLength(0);
   });
 

@@ -14,7 +14,7 @@ WHERE id IN (
   ORDER BY next_attempt_at LIMIT ?6
 )
 AND ((status IN ('pending', 'retry') AND next_attempt_at <= ?1) OR (status = 'processing' AND locked_until <= ?1))
-RETURNING id, order_id, job_type, job_key, attempts, idempotency_epoch`;
+RETURNING id, order_id, job_type, job_key, refund_id, attempts, idempotency_epoch`;
 
 /** A job whose attempts are used up (including one whose worker died mid-attempt) becomes failed. The order stays paid. */
 export const FAIL_EXHAUSTED_JOBS = `UPDATE fulfilment_jobs
@@ -38,7 +38,7 @@ export const REQUEUE_FAILED_JOB = `UPDATE fulfilment_jobs
 SET status = 'pending', attempts = 0, next_attempt_at = ?2, last_error_code = NULL, locked_until = NULL, lock_owner = NULL,
     idempotency_epoch = idempotency_epoch + ?3, updated_at = ?2
 WHERE id = ?1 AND status = 'failed'
-  AND EXISTS (SELECT 1 FROM orders o WHERE o.id = fulfilment_jobs.order_id AND o.status = 'paid')`;
+  AND (job_type = 'refund_confirmation' OR EXISTS (SELECT 1 FROM orders o WHERE o.id = fulfilment_jobs.order_id AND o.status = 'paid'))`;
 
 /** Revokes the order's active token (lost link, or allowance used up). The next job run mints a replacement. */
 export const REVOKE_ACTIVE_TOKEN_FOR_REISSUE = `UPDATE download_tokens SET revoked_at = ?2, revoked_reason = 'reissued'
