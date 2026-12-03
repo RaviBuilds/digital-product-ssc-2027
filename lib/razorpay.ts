@@ -160,9 +160,12 @@ export interface CheckoutHandlers {
   onAttemptFailed(): void;
 }
 
-/** Opens Razorpay's own checkout window. Test Mode keys only in this phase. */
+/**
+ * Opens Razorpay's own checkout window. The key id comes from the Worker, which only returns a key that matches its mode
+ * (rzp_test_ in Test Mode anywhere, rzp_live_ only on the production Worker). This is a last sanity check that it is a Razorpay key id.
+ */
 export function openCheckout(order: CreateOrderResponse, productDescription: string, handlers: CheckoutHandlers): void {
-  if (!order.keyId.startsWith("rzp_test_")) {
+  if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(order.keyId)) {
     throw new OrderError("server_misconfigured", "Payments are not available right now.");
   }
   if (!window.Razorpay) throw new OrderError("network", "The secure payment window is not available. Please try again.");

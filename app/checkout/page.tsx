@@ -386,7 +386,7 @@ export default function Checkout() {
                       : "Continue to payment"}
               </button>
               <p className="text-xs text-slate-500">
-                Payment is made in Razorpay&apos;s secure window (Test Mode). You never enter card or UPI details on this site. The server re-checks your email verification and consent before any order is created.
+                Payment is made in Razorpay&apos;s secure window. You never enter card or UPI details on this site. The server re-checks your email verification and consent before any order is created.
               </p>
             </form>
           </>
