@@ -1,93 +1,122 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useT } from "./i18n";
+import { useLang, useT } from "./i18n";
 
 export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto w-full max-w-6xl px-4 sm:px-6 ${className}`}>{children}</div>;
+  return <div className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${className}`}>{children}</div>;
 }
 
-/** Section surfaces alternate between warm ivory, white and deep navy to break up the page. */
+const DEVANAGARI_DIGITS = "०१२३४५६७८९";
+
+/** Devanagari digits in Marathi mode. Used for decorative numbering only; facts and prices keep 0–9. */
+export function useNumeral() {
+  const lang = useLang();
+  return (value: string | number) =>
+    lang === "mr" ? String(value).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)]) : String(value);
+}
+
 const TONES = {
-  paper: { bg: "bg-paper", eyebrow: "text-saffron-ink", title: "text-navy", intro: "text-muted" },
-  white: { bg: "bg-white", eyebrow: "text-saffron-ink", title: "text-navy", intro: "text-muted" },
-  navy: { bg: "bg-navy", eyebrow: "text-amber-300", title: "text-white", intro: "text-white/80" },
+  cream: { bg: "bg-cream grain", kicker: "text-saffron-deep", title: "text-ink-900", intro: "text-ink" },
+  sheet: { bg: "bg-sheet", kicker: "text-saffron-deep", title: "text-ink-900", intro: "text-ink" },
+  navy: { bg: "bg-ink-900 grain-dark text-cream", kicker: "text-marigold", title: "text-cream", intro: "text-cream/80" },
 } as const;
 
 export type Tone = keyof typeof TONES;
 
+/**
+ * Editorial section: a numbered kicker in the left margin, the title across the remaining columns.
+ * `indent` lines the content up under the title on wide screens.
+ */
 export function Section({
   id,
-  eyebrow,
+  index,
+  kicker,
   title,
   intro,
   children,
-  tone = "paper",
+  tone = "cream",
+  indent = false,
   className = "",
 }: {
   id?: string;
-  eyebrow?: string;
+  index?: number;
+  kicker: string;
   title: ReactNode;
   intro?: ReactNode;
   children: ReactNode;
   tone?: Tone;
+  indent?: boolean;
   className?: string;
 }) {
   const c = TONES[tone];
+  const num = useNumeral();
+  const titleId = id ? `${id}-title` : undefined;
   return (
-    <section id={id} className={`py-12 md:py-16 ${c.bg} ${className}`}>
+    <section id={id} aria-labelledby={titleId} className={`relative py-16 md:py-24 ${c.bg} ${className}`}>
       <Container>
-        <div className="mb-7 max-w-3xl md:mb-10">
-          {eyebrow && <p className={`mb-2 text-xs font-bold uppercase tracking-[0.14em] ${c.eyebrow}`}>{eyebrow}</p>}
-          <h2 className={`text-2xl font-extrabold leading-tight md:text-4xl ${c.title}`}>{title}</h2>
-          {intro && <p className={`mt-3 text-base leading-relaxed md:text-lg ${c.intro}`}>{intro}</p>}
-        </div>
-        {children}
+        <header className="mb-9 grid gap-3 md:mb-14 md:grid-cols-12 md:gap-8">
+          <p className={`flex items-center gap-3 self-start text-sm font-bold leading-none md:col-span-3 md:pt-[1.1rem] ${c.kicker}`}>
+            {index != null && <span className="font-display text-base tabular-nums">{num(String(index).padStart(2, "0"))}</span>}
+            <span aria-hidden className="h-px w-8 bg-current opacity-50" />
+            <span className="leading-normal">{kicker}</span>
+          </p>
+          <div className="md:col-span-9">
+            <h2
+              id={titleId}
+              className={`font-display text-[2rem] font-semibold leading-[1.2] tracking-[-0.01em] text-balance sm:text-[2.6rem] md:text-5xl md:leading-[1.15] ${c.title}`}
+            >
+              {title}
+            </h2>
+            {intro && <p className={`mt-4 max-w-2xl text-[1.0625rem] leading-relaxed md:text-lg ${c.intro}`}>{intro}</p>}
+          </div>
+        </header>
+        {indent ? (
+          <div className="md:grid md:grid-cols-12 md:gap-8">
+            <div className="md:col-span-9 md:col-start-4">{children}</div>
+          </div>
+        ) : (
+          children
+        )}
       </Container>
     </section>
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** Hand-drawn tick, as if ticked with a ballpoint. */
+export function Tick({ className = "" }: { className?: string }) {
   return (
-    <div
-      className={`rounded-2xl border border-line bg-white p-6 shadow-[0_1px_2px_rgba(16,42,76,0.04)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(16,42,76,0.2)] ${className}`}
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={`h-5 w-5 shrink-0 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      {children}
-    </div>
+      <path d="M3.6 13.4c1.8 1.2 3.4 2.9 4.7 5.2C11 12.4 15 7.5 20.6 3.8" />
+    </svg>
   );
 }
 
-export function Check({ children }: { children: ReactNode }) {
+/** Price with a small raised rupee sign, the way it is set on printed price tags. */
+export function PriceTag({ price, className = "" }: { price: string; className?: string }) {
+  const hasRupee = price.startsWith("₹");
   return (
-    <li className="flex gap-2.5">
-      <svg aria-hidden viewBox="0 0 20 20" className="mt-1.5 h-4 w-4 shrink-0 text-saffron" fill="currentColor">
-        <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z" />
-      </svg>
-      <span>{children}</span>
-    </li>
+    <span className={`inline-flex items-start font-display font-bold leading-none tabular-nums ${className}`}>
+      {hasRupee && <span className="-mr-[0.04em] mt-[0.16em] font-body text-[0.48em] font-bold">₹</span>}
+      <span>{hasRupee ? price.slice(1) : price}</span>
+    </span>
   );
 }
 
-/** Product artwork. Never cropped: the container matches the image aspect ratio and the image is object-contain. */
-export function CoverImage({ priority = false }: { priority?: boolean }) {
+export function AiLabel({ className = "" }: { className?: string }) {
   const t = useT();
   return (
-    <div className="mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-24px_rgba(16,42,76,0.35)] md:aspect-[16/9] md:max-w-none">
-      <picture>
-        <source media="(min-width: 768px)" srcSet="/cover-laptop.webp" width={2752} height={1536} />
-        <img
-          src="/cover-mobile.webp"
-          alt={t(
-            "SSC 2027 Marathi Study Planner shown as an A4 print PDF, phone PDF and searchable HTML companion",
-            "SSC 2027 मराठी अभ्यास प्लॅनर: A4 प्रिंट PDF, फोन PDF आणि शोधता येणारा HTML साथीदार",
-          )}
-          className="h-full w-full object-contain"
-          fetchPriority={priority ? "high" : undefined}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-        />
-      </picture>
-    </div>
+    <span className={`text-[11px] font-medium leading-tight ${className}`}>
+      {t("AI-generated ad scene", "AI-निर्मित जाहिरात दृश्य")}
+    </span>
   );
 }

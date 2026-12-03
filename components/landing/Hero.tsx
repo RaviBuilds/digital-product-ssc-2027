@@ -1,137 +1,105 @@
 "use client";
 
 import { BuyButton } from "./BuyButton";
+import { HeroVideo } from "./HeroVideo";
 import { useT } from "./i18n";
-import { useStore } from "./ProductContext";
-import { Container, CoverImage } from "./ui";
-import { WhatsAppShare } from "./WhatsAppShare";
-import { formatPrice } from "@/lib/config";
-
-function TrustItem({ children }: { children: string }) {
-  return (
-    <li className="flex items-start gap-1.5">
-      <svg aria-hidden viewBox="0 0 20 20" className="mt-[0.2rem] h-3.5 w-3.5 shrink-0 text-[#0b6b3a]" fill="currentColor">
-        <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z" />
-      </svg>
-      <span>{children}</span>
-    </li>
-  );
-}
-
-/** Live price, loading skeleton, or a calm inline retry card. The Buy button stays available in every state. */
-function PurchaseCard() {
-  const store = useStore();
-  const t = useT();
-  return (
-    <div className="rounded-2xl border border-line bg-white p-5 shadow-[0_10px_30px_-16px_rgba(16,42,76,0.25)]">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("Planner price", "प्लॅनरची किंमत")}</p>
-          {store.status === "ready" ? (
-            <p className="text-4xl font-extrabold text-navy">{formatPrice(store.product.pricePaise)}</p>
-          ) : store.status === "loading" ? (
-            <div
-              aria-busy="true"
-              aria-label={t("Loading price", "किंमत लोड होत आहे")}
-              className="mt-1 h-10 w-28 animate-pulse rounded-lg bg-line"
-            />
-          ) : (
-            <p className="text-lg font-bold text-navy">{t("Price unavailable", "किंमत उपलब्ध नाही")}</p>
-          )}
-        </div>
-        <div className="flex max-w-[11rem] flex-col items-end gap-2 text-right">
-          <span className="rounded-full border border-[#0b6b3a]/30 bg-[#ecf8f1] px-2.5 py-1 text-xs font-bold text-[#0b6b3a]">
-            {t("One-time payment • No subscription", "एकदाच पेमेंट • सबस्क्रिप्शन नाही")}
-          </span>
-          <p className="text-xs leading-snug text-muted">
-            {t("A4 PDF + Phone PDF + searchable HTML", "A4 PDF + फोन PDF + शोधता येणारा HTML")}
-          </p>
-        </div>
-      </div>
-
-      {store.status === "error" && (
-        <div
-          role="status"
-          className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-saffron-soft px-4 py-3 text-sm text-saffron-ink"
-        >
-          <span>{t("Connecting to the store is taking longer than usual.", "स्टोअरशी जोडण्यास नेहमीपेक्षा जास्त वेळ लागत आहे.")}</span>
-          <button
-            type="button"
-            onClick={store.retry}
-            className="shrink-0 rounded-lg border border-saffron-ink/30 bg-white px-3 py-1.5 font-semibold text-saffron-ink transition hover:bg-saffron-soft"
-          >
-            {t("Retry connection", "पुन्हा प्रयत्न करा")}
-          </button>
-        </div>
-      )}
-
-      <div id="hero-cta" className="mt-4">
-        <BuyButton size="lg" className="w-full">
-          {t("Buy Now — Instant Download", "आत्ताच खरेदी करा — लगेच डाउनलोड")}
-        </BuyButton>
-      </div>
-
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium leading-snug text-ink">
-        <TrustItem>{t("UPI / GPay / PhonePe / Cards", "UPI / GPay / PhonePe / कार्ड")}</TrustItem>
-        <TrustItem>{t("Instant Download + Email Copy", "लगेच डाउनलोड + ईमेल कॉपी")}</TrustItem>
-        <TrustItem>{t("48-Hr Free Board Date Updates", "बोर्ड तारीख बदलल्यास 48 तासांत मोफत अपडेट")}</TrustItem>
-      </ul>
-
-      <div className="mt-3 border-t border-line pt-3">
-        <WhatsAppShare />
-      </div>
-    </div>
-  );
-}
+import { PriceBlock } from "./Price";
+import { useLivePrice } from "./ProductContext";
+import { Container, Tick } from "./ui";
 
 export function Hero() {
   const t = useT();
+  const price = useLivePrice();
+
+  const facts = [
+    t("Print only 16 pages", "फक्त 16 पाने प्रिंट"),
+    t("45-minute sessions", "रोज 45 मिनिटांची सत्रे"),
+    t("Start any day", "आजपासून सुरू करा"),
+  ];
+
   return (
-    <section className="relative border-b border-line bg-paper">
-      <Container className="grid gap-8 py-10 lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-14">
-        <div className="min-w-0 lg:col-span-5 lg:row-start-1 lg:self-end">
-          <p className="inline-block max-w-full rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-navy">
-            {t(
-              "Maharashtra SSC Board 2027 • Marathi Medium (प्रथम भाषा: मराठी)",
-              "महाराष्ट्र SSC बोर्ड 2027 • मराठी माध्यम (प्रथम भाषा: मराठी)",
-            )}
+    <section className="relative overflow-hidden bg-cream grain">
+      <Container className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] gap-x-4 gap-y-6 pb-12 pt-6 sm:gap-x-8 sm:pt-10 lg:grid-cols-12 lg:gap-x-10 lg:gap-y-8 lg:pb-24 lg:pt-16">
+        {/* Message */}
+        <div className="col-span-2 min-w-0 lg:col-span-7 lg:row-start-1">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.8125rem] font-bold text-ink-900/75">
+            <span className="rounded-[4px] bg-ink-900 px-1.5 pb-[3px] pt-[5px] font-display text-[0.75rem] leading-none tracking-wide text-cream">
+              SSC 2027
+            </span>
+            <span>{t("Maharashtra Board · Marathi medium", "महाराष्ट्र बोर्ड · मराठी माध्यम")}</span>
           </p>
-          <p lang="mr" className="mt-5 inline-block rounded-md bg-saffron-soft px-2.5 py-1 text-base font-bold text-saffron-ink">
-            दहावी 2027 अभ्यास प्लॅनर
+          <p className="mt-6 font-hand text-[1.3rem] leading-normal text-ink/60 sm:text-2xl">
+            <span className="pen-strike">{t("What should I study today?", "आज काय अभ्यास करायचा?")}</span>
           </p>
-          <h1 className="mt-3 text-3xl font-extrabold leading-[1.15] tracking-tight text-navy sm:text-4xl xl:text-[2.6rem]">
+          <h1 className="mt-1.5 font-display text-[2.6rem] font-bold leading-[1.15] tracking-[-0.015em] text-ink-900 text-balance sm:text-6xl lg:text-[4.25rem] lg:leading-[1.08]">
             {t(
-              "A complete day-by-day SSC 2027 study system. Start any day. It works right up to the final 15 March 2027 exam.",
-              "SSC 2027 साठी रोजचा संपूर्ण अभ्यास आराखडा. कोणत्याही दिवशी सुरू करा. 15 मार्च 2027 च्या शेवटच्या पेपरपर्यंत उपयोगी.",
+              <>
+                Every study day, <span className="marker">already planned.</span>
+              </>,
+              <>
+                रोजचा अभ्यास <span className="marker">आता ठरलेला.</span>
+              </>,
             )}
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-ink md:text-lg">
+          <p className="mt-4 max-w-xl text-[1.0625rem] leading-relaxed text-ink sm:mt-5 sm:text-xl">
             {t(
-              "Stop guessing what to study each day. Get an A4 printable planner (print only 16–17 pages), a mobile-friendly PDF and a searchable HTML companion, mapped to the 2027 board timetable.",
-              "रोज काय अभ्यासायचे हा अंदाज थांबवा. A4 प्रिंट प्लॅनर (फक्त 16–17 पाने प्रिंट करा), मोबाइलवर वाचता येणारा PDF आणि शोधता येणारा HTML साथीदार, सर्व 2027 च्या बोर्ड वेळापत्रकानुसार.",
+              "A day-by-day SSC 2027 planner, set to the Board's 2027 timetable. Print 16 pages and every day up to the last paper is mapped out.",
+              "दहावी 2027 साठी दिवसावार अभ्यास प्लॅनर, बोर्डाच्या 2027 वेळापत्रकानुसार. फक्त 16 पाने प्रिंट करा, शेवटच्या पेपरपर्यंत रोजचे काम ठरलेले.",
             )}
           </p>
-          <p className="mt-4 rounded-xl border border-amber-300 bg-saffron-soft px-4 py-3 text-sm font-medium leading-relaxed text-saffron-ink">
-            <span className="font-bold">{t("Late start? ", "उशिरा सुरू करताय? ")}</span>
+        </div>
+
+        {/* Film: beside the offer on phones, in its own column on desktop */}
+        <div className="col-start-1 row-start-2 min-w-0 lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1 lg:self-center">
+          <div className="relative lg:ml-auto lg:max-w-[21.5rem]">
+            <HeroVideo />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/media/planner-cover.webp"
+              alt=""
+              width={900}
+              height={1086}
+              decoding="async"
+              className="pointer-events-none absolute -left-24 bottom-20 hidden w-40 -rotate-[7deg] rounded-[3px] shadow-photo ring-1 ring-ink-900/10 lg:block xl:-left-28 xl:w-44"
+            />
+            <p aria-hidden className="absolute -left-44 top-16 hidden w-40 -rotate-[5deg] font-hand text-lg leading-snug text-ink-900/70 xl:block">
+              {t("See how it works, in 44 seconds", "44 सेकंदात पाहा, प्लॅनर कसा वापरायचा")}
+              <svg viewBox="0 0 90 46" className="mt-1 ml-16 h-10 w-20 text-ink-900/60" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 6c18 2 40 12 56 30" />
+                <path d="M47 36.5 61 37l-1.8-13.6" />
+              </svg>
+            </p>
+          </div>
+        </div>
+
+        {/* Offer */}
+        <div className="col-start-2 row-start-2 min-w-0 self-center lg:col-span-7 lg:col-start-1 lg:row-start-2 lg:flex lg:items-center lg:gap-8 lg:border-y lg:border-ink-900/15 lg:py-6">
+          <PriceBlock className="lg:shrink-0" />
+          <ul className="mt-4 space-y-2.5 border-t border-ink-900/15 pt-4 lg:mt-0 lg:flex-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            {facts.map((f) => (
+              <li key={f} className="flex gap-2 text-[0.9375rem] font-bold leading-snug text-ink-900 sm:text-base">
+                <Tick className="mt-px h-[1.15rem] w-[1.15rem] text-teal" />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Action */}
+        <div id="hero-cta" className="col-span-2 row-start-3 min-w-0 lg:col-span-7 lg:col-start-1 lg:row-start-3">
+          <BuyButton size="lg" arrow className="w-full sm:w-auto sm:min-w-[22rem]">
+            {price ? t(`Download now for ${price}`, `${price} मध्ये आत्ताच डाउनलोड करा`) : t("Download now", "आत्ताच डाउनलोड करा")}
+          </BuyButton>
+          <p className="mt-3 text-[0.8125rem] font-medium leading-relaxed text-ink/70">
             {t(
-              "Starting in Dec or Jan? Complete setup in 2 days and jump straight into the current week's card—no need to make up past weeks.",
-              "डिसेंबर किंवा जानेवारीत सुरू करताय? 2 दिवसांत सेटअप पूर्ण करा आणि थेट चालू आठवड्याच्या कार्डवर या. मागील आठवडे भरून काढायची गरज नाही.",
-            )}{" "}
-            <span className="text-xs font-semibold">{t("(Pages 10 & 42)", "(पाने 10 व 42)")}</span>
+              "UPI · GPay · PhonePe · cards. Instant download, with a copy by email.",
+              "UPI · GPay · PhonePe · कार्ड. लगेच डाउनलोड, ईमेलवरही कॉपी.",
+            )}
           </p>
-        </div>
-
-        {/* Visual: mobile shows it directly under the copy; desktop shows it in the right column */}
-        <div className="min-w-0 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
-          <CoverImage priority />
-        </div>
-
-        <div className="min-w-0 lg:col-span-5 lg:row-start-2 lg:self-start">
-          <PurchaseCard />
-          <p className="mt-3 rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium leading-relaxed text-ink">
+          <p className="mt-1 text-[0.75rem] leading-relaxed text-ink/55">
             {t(
-              "Independent study planner. Not published by, endorsed by or affiliated with MSBSHSE or any government body.",
-              "स्वतंत्र अभ्यास प्लॅनर. MSBSHSE किंवा कोणत्याही सरकारी संस्थेने प्रकाशित, मान्य किंवा संलग्न केलेले नाही.",
+              "Independent planner. Not published by or affiliated with MSBSHSE.",
+              "स्वतंत्र प्लॅनर. MSBSHSE चे अधिकृत प्रकाशन नाही, त्यांच्याशी संलग्न नाही.",
             )}
           </p>
         </div>

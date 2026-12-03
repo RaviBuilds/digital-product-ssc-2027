@@ -110,9 +110,9 @@ export const PACES: readonly PaceInfo[] = [
 ];
 
 export const NAV_LINKS = [
-  { href: "#inside", en: "What's Inside", mr: "काय मिळते" },
-  { href: "#path", en: "Find Your Path", mr: "तुमचा मार्ग" },
+  { href: "#parents", en: "For Parents", mr: "पालकांसाठी" },
   { href: "#previews", en: "Page Previews", mr: "पानांची झलक" },
+  { href: "#inside", en: "What's Inside", mr: "काय मिळते" },
   { href: "#plan", en: "4-Phase Plan", mr: "4 टप्पे" },
   { href: "#faq", en: "FAQ", mr: "प्रश्नोत्तरे" },
 ] as const;
@@ -120,6 +120,8 @@ export const NAV_LINKS = [
 export const PHASES = [
   {
     n: 1,
+    start: "2026-11-30",
+    end: "2027-01-03",
     dates: "30 Nov – 3 Jan",
     datesMr: "30 नोव्हें – 3 जाने",
     weeks: "Weeks 1–5",
@@ -130,6 +132,8 @@ export const PHASES = [
   },
   {
     n: 2,
+    start: "2027-01-04",
+    end: "2027-01-24",
     dates: "4 Jan – 24 Jan",
     datesMr: "4 जाने – 24 जाने",
     weeks: "Weeks 6–8",
@@ -140,6 +144,8 @@ export const PHASES = [
   },
   {
     n: 3,
+    start: "2027-01-25",
+    end: "2027-02-14",
     dates: "25 Jan – 14 Feb",
     datesMr: "25 जाने – 14 फेब्रु",
     weeks: "Weeks 9–11",
@@ -150,6 +156,8 @@ export const PHASES = [
   },
   {
     n: 4,
+    start: "2027-02-15",
+    end: "2027-03-15",
     dates: "15 Feb – 15 Mar",
     datesMr: "15 फेब्रु – 15 मार्च",
     weeks: "Exam window",

@@ -18,22 +18,34 @@ export function Faq() {
   return (
     <Section
       id="faq"
-      eyebrow={t("FAQ", "प्रश्नोत्तरे")}
-      title={t("Questions parents and students ask", "पालक आणि विद्यार्थ्यांचे नेहमीचे प्रश्न")}
+      index={8}
+      indent
+      kicker={t("Questions", "प्रश्नोत्तरे")}
+      title={t("What parents ask before buying.", "खरेदीपूर्वी पालक विचारतात ते प्रश्न.")}
     >
-      <div className="max-w-3xl space-y-3">
+      <div className="border-t-2 border-ink-900">
         {items.map((f) => (
-          <details key={f.question} className="group rounded-xl border border-line bg-white transition open:shadow-md">
-            <summary className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-5 text-base font-semibold text-navy">
-              {f.question}
-              <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+          <details key={f.question} className="group border-b border-ink-900/15">
+            <summary className="flex cursor-pointer items-start justify-between gap-5 py-5 text-left">
+              <span className="font-display text-[1.15rem] font-semibold leading-snug text-ink-900 sm:text-[1.3rem]">{f.question}</span>
+              <span
+                aria-hidden
+                className="relative mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1 ring-ink-900/25 transition group-open:bg-ink-900 group-open:ring-ink-900"
+              >
+                <span className="absolute h-0.5 w-3 rounded bg-ink-900 group-open:bg-cream" />
+                <span className="absolute h-3 w-0.5 rounded bg-ink-900 transition-transform duration-200 group-open:rotate-90 group-open:bg-cream" />
+              </span>
             </summary>
-            <p className="px-5 pb-5 text-sm leading-relaxed text-ink">{f.answer}</p>
+            <p className="max-w-2xl pb-6 pr-10 text-[1rem] leading-relaxed text-ink">{f.answer}</p>
           </details>
         ))}
       </div>
+      <p className="mt-6 text-[0.9375rem] text-ink/75">
+        {t("Something else? Write to ", "आणखी काही विचारायचे आहे? लिहा: ")}
+        <a className="inline-block whitespace-nowrap font-bold text-ink-900 underline decoration-marigold decoration-2 underline-offset-4" href={`mailto:${PRODUCT.email.supportEmail}`}>
+          {PRODUCT.email.supportEmail}
+        </a>
+      </p>
     </Section>
   );
 }

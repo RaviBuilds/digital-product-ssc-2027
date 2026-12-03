@@ -29,8 +29,18 @@ function WhatsAppIcon() {
   );
 }
 
-/** "Need a parent to pay?" secondary action. Opens WhatsApp with a ready-to-send message. */
-export function WhatsAppShare({ extraLine, className = "" }: { extraLine?: string; className?: string }) {
+/** WhatsApp share link with a ready-to-send message. Students send it to a parent; parents send it to other parents. */
+export function WhatsAppShare({
+  extraLine,
+  label,
+  tone = "light",
+  className = "",
+}: {
+  extraLine?: string;
+  label?: string;
+  tone?: "light" | "dark";
+  className?: string;
+}) {
   const t = useT();
   const livePrice = useLivePrice();
   const href = `https://wa.me/?text=${encodeURIComponent(buildShareMessage(livePrice ?? "₹99", extraLine))}`;
@@ -39,12 +49,12 @@ export function WhatsAppShare({ extraLine, className = "" }: { extraLine?: strin
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex items-center gap-2 text-sm font-semibold text-[#0b6b3a] underline-offset-4 hover:underline ${className}`}
+      className={`inline-flex items-center gap-2 text-[0.9375rem] font-bold underline decoration-1 underline-offset-4 transition hover:decoration-2 ${
+        tone === "dark" ? "text-[#6ee7a8]" : "text-[#0b6b3a]"
+      } ${className}`}
     >
       <WhatsAppIcon />
-      <span>
-        {t("Need a parent to pay? Share details on WhatsApp", "पालकांना दाखवायचे आहे? WhatsApp वर पाठवा")}
-      </span>
+      <span>{label ?? t("Need a parent to pay? Share details on WhatsApp", "पालकांना दाखवायचे आहे? WhatsApp वर पाठवा")}</span>
     </a>
   );
 }

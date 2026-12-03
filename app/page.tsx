@@ -1,41 +1,49 @@
 import { Shell } from "@/components/Shell";
 import { ProductProvider } from "@/components/landing/ProductContext";
+import { HomeFrame } from "@/components/landing/HomeFrame";
+import { homeFontVariables } from "@/components/landing/fonts";
 import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
 import { Metrics } from "@/components/landing/Metrics";
-import { PathChecker } from "@/components/landing/PathChecker";
-import { Bundle } from "@/components/landing/Bundle";
+import { Evenings } from "@/components/landing/Evenings";
+import { ForParents } from "@/components/landing/ForParents";
 import { Previews } from "@/components/landing/Previews";
+import { Bundle } from "@/components/landing/Bundle";
+import { PathChecker } from "@/components/landing/PathChecker";
 import { Roadmap } from "@/components/landing/Roadmap";
-import { Audience } from "@/components/landing/Audience";
-import { HowItWorks } from "@/components/landing/HowItWorks";
+import { Honest } from "@/components/landing/Honest";
 import { Faq } from "@/components/landing/Faq";
 import { FinalCta } from "@/components/landing/FinalCta";
 import { StickyBuyBar } from "@/components/landing/StickyBuyBar";
-import { CreatorNote } from "@/components/landing/CreatorNote";
 import { LangSync } from "@/components/landing/LangSync";
 
+/**
+ * Landing page, ordered for a parent arriving from an ad: promise and price, the problem at home,
+ * what the parent does, proof (pages), what is delivered, fit (path), timing (phases), honesty, questions, offer.
+ */
 export default function Home() {
   return (
     <ProductProvider>
-      <LangSync />
-      <Navbar />
-      <div className="flex flex-1 flex-col pb-20 md:pb-0">
-      <Shell header={false}>
-        <Hero />
-        <Metrics />
-        <PathChecker />
-        <Bundle />
-        <Previews />
-        <Roadmap />
-        <Audience />
-        <HowItWorks />
-        <CreatorNote />
-        <Faq />
-        <FinalCta />
-      </Shell>
-      </div>
-      <StickyBuyBar />
+      <HomeFrame fontClass={homeFontVariables}>
+        <LangSync />
+        <Navbar />
+        <div className="flex flex-1 flex-col pb-20 md:pb-0">
+          <Shell header={false}>
+            <Hero />
+            <Metrics />
+            <Evenings />
+            <ForParents />
+            <Previews />
+            <Bundle />
+            <PathChecker />
+            <Roadmap />
+            <Honest />
+            <Faq />
+            <FinalCta />
+          </Shell>
+        </div>
+        <StickyBuyBar />
+      </HomeFrame>
     </ProductProvider>
   );
 }

@@ -26,16 +26,29 @@ export function StickyBuyBar() {
     <div
       aria-hidden={!visible}
       inert={!visible}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(16,42,76,0.25)] backdrop-blur transition-transform duration-300 md:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-ink-900/10 bg-sheet/95 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-14px_rgba(13,31,58,0.35)] backdrop-blur-md transition-transform duration-300 md:hidden ${
         visible ? "translate-y-0" : "translate-y-full"
       }`}
     >
-      <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-navy">{t("SSC 2027 Planner", "SSC 2027 प्लॅनर")}</p>
-          {price && <p className="text-sm font-semibold text-ink">{price}</p>}
+      <div className="mx-auto flex max-w-md items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/media/planner-cover.webp"
+          alt=""
+          width={900}
+          height={1086}
+          loading="lazy"
+          className="h-12 w-10 shrink-0 rounded-[2px] object-cover shadow-sheet ring-1 ring-ink-900/10"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[0.9375rem] font-bold leading-tight text-ink-900">{t("SSC 2027 Planner", "दहावी 2027 प्लॅनर")}</p>
+          <p className="text-[0.8125rem] font-semibold leading-tight text-ink/65">
+            {price ? `${price} · ${t("one-time", "एकदाच")}` : t("One-time payment", "एकदाच पेमेंट")}
+          </p>
         </div>
-        <BuyButton size="sm">{t("Buy Now", "खरेदी करा")}</BuyButton>
+        <BuyButton size="sm" arrow>
+          {t("Download", "डाउनलोड करा")}
+        </BuyButton>
       </div>
     </div>
   );

@@ -13,6 +13,23 @@
   --color-ink: #334155;
   --color-muted: #526074;
   --font-sans: var(--font-jakarta), var(--font-deva), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Home page palette: notebook paper, school-ink navy, marigold and rani pink. */
+  --color-cream: #f5efe3;
+  --color-sheet: #fffdf8;
+  --color-desk: #ebe1cf;
+  --color-ink-900: #0d1f3a;
+  --color-marigold: #f2a31b;
+  --color-marigold-soft: #fde7b0;
+  --color-saffron-deep: #b4480b;
+  --color-rani: #c4006b;
+  --color-rani-dark: #9f0057;
+  --color-pen: #c8372d;
+  --color-teal: #0f7c74;
+  --color-rule: #c9d6e6;
+  --font-display: var(--font-eczar), var(--font-mukta), Georgia, serif;
+  --font-body: var(--font-mukta), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-hand: var(--font-kalam), var(--font-mukta), cursive;
 }
 
 :root {
@@ -51,20 +68,118 @@ details > summary::-webkit-details-marker {
   display: none;
 }
 
-/* Devanagari: generous line height so matras and conjuncts never clip (applies when the Marathi toggle is on). */
-html[lang="mr"] body {
-  font-family: var(--font-deva), var(--font-jakarta), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+/*
+ * Devanagari: generous line height so matras and conjuncts never clip.
+ * Kept in the base layer so an explicit leading-* utility on an element still wins.
+ */
+@layer base {
+  html[lang="mr"] body {
+    font-family: var(--font-deva), var(--font-jakarta), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  html[lang="mr"] :is(p, li, dd, dt, summary, label, span, a, button) {
+    line-height: 1.7;
+  }
+  html[lang="mr"] :is(h1, h2, h3, h4, h5) {
+    line-height: 1.45;
+  }
+  /* Spans inside a heading follow the heading's leading, or a highlighted word would push its line apart. */
+  html[lang="mr"] :is(h1, h2, h3, h4, h5) span {
+    line-height: inherit;
+  }
+  [lang="mr"] {
+    line-height: 1.7;
+  }
 }
-html[lang="mr"] :is(p, li, dd, dt, summary, label, span, a, button) {
-  line-height: 1.7;
-}
-html[lang="mr"] :is(h1, h2, h3, h4, h5) {
-  line-height: 1.45;
-}
-[lang="mr"] {
-  line-height: 1.7;
+
+/* Marathi on the home page: give Tailwind's text-size defaults Devanagari-safe line heights. leading-* still overrides. */
+.home:lang(mr) {
+  --text-xs--line-height: 1.7;
+  --text-sm--line-height: 1.7;
+  --text-base--line-height: 1.7;
+  --text-lg--line-height: 1.65;
+  --text-xl--line-height: 1.6;
+  --text-2xl--line-height: 1.5;
 }
 
 dialog::backdrop {
   background: rgba(16, 42, 76, 0.7);
+}
+
+/* ---------- Home page craft details ---------- */
+
+/* Fine paper grain. One small tile, rasterised once. */
+.grain {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .05  0 0 0 0 .1  0 0 0 0 .2  0 0 0 .075 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+}
+.grain-dark {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+}
+
+/* Highlighter stroke that sits under the lower half of the letters. */
+.marker {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.15em,
+    var(--color-marigold-soft) 0.3em,
+    #ffd664 55%,
+    var(--color-marigold-soft) calc(100% - 0.25em),
+    transparent calc(100% - 0.1em)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 0.46em;
+  background-position: 0 86%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.06em;
+}
+
+/* Red-pen crossing out, drawn through the body of the letters (a text-decoration line-through sits on the Devanagari headline). */
+.pen-strike {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.05em),
+    var(--color-pen) calc(50% - 0.05em),
+    var(--color-pen) calc(50% + 0.05em),
+    transparent calc(50% + 0.05em)
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* School notebook ruling with a red margin line. */
+.ruled {
+  --rule-gap: 2.75rem;
+  background-color: var(--color-sheet);
+  background-image:
+    linear-gradient(to right, transparent 2.6rem, rgba(200, 55, 45, 0.45) 2.6rem, rgba(200, 55, 45, 0.45) calc(2.6rem + 1px), transparent calc(2.6rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-gap) - 1px), var(--color-rule) calc(var(--rule-gap) - 1px), var(--color-rule) var(--rule-gap));
+}
+
+/* Dotted table-of-contents leader. */
+.leader {
+  flex: 1 1 1.5rem;
+  min-width: 1.5rem;
+  margin-inline: 0.6rem;
+  border-bottom: 2px dotted rgba(16, 42, 76, 0.3);
+  transform: translateY(-0.3em);
+}
+
+.shadow-photo {
+  box-shadow:
+    0 1px 2px rgba(13, 31, 58, 0.08),
+    0 28px 50px -28px rgba(13, 31, 58, 0.55);
+}
+.shadow-sheet {
+  box-shadow:
+    0 1px 0 rgba(13, 31, 58, 0.06),
+    0 18px 40px -26px rgba(13, 31, 58, 0.45);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

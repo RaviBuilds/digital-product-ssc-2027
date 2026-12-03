@@ -3,47 +3,47 @@
 import { useT } from "./i18n";
 import { Container } from "./ui";
 
-/** Proof strip. The hero artwork already shows the timetable, 16-page and 45-minute badges, so this adds what it does not. */
+/** The planner in four numbers, set large like a printed index. */
 export function Metrics() {
   const t = useT();
-  const metrics = [
+  const facts = [
     {
-      value: t("Official 2027 Timetable Mapped", "अधिकृत 2027 वेळापत्रकानुसार"),
-      label: t(
-        "Verified against MSBSHSE Feb–Mar 2027 dates (9 Nov 2026 release)",
-        "MSBSHSE च्या फेब्रु–मार्च 2027 तारखांशी पडताळलेले (9 नोव्हेंबर 2026 रोजी प्रसिद्ध)",
-      ),
+      n: "16",
+      label: t("pages to print", "पाने प्रिंट करा"),
+      note: t("of 52, the ones marked छापा", "52 पैकी, छापा खूण असलेली"),
     },
     {
-      value: t("Built-In Mistake Log (Page 33)", "चुकांची नोंद तयार (पान 33)"),
-      label: t(
-        "Tracks 4 error types so repeated weak chapters auto-prioritize every Sunday",
-        "4 प्रकारच्या चुका नोंदवते, त्यामुळे वारंवार चुकलेले धडे दर रविवारी आपोआप आधी येतात",
-      ),
+      n: "45",
+      label: t("minutes per session", "मिनिटांचे एक सत्र"),
+      note: t("then a 10-minute break", "त्यानंतर 10 मिनिटे विश्रांती"),
     },
     {
-      value: t("Parent & Home Rules Guide (Pages 43–46)", "पालक व घरचे नियम मार्गदर्शक (पाने 43–46)"),
-      label: t(
-        "One-page exam dates & stress-free weekly check-ins",
-        "परीक्षेच्या तारखा एका पानावर आणि तणावमुक्त साप्ताहिक आढावा",
-      ),
+      n: "106",
+      label: t("days planned", "दिवसांचे नियोजन"),
+      note: t("30 Nov 2026 to 15 Mar 2027", "30 नोव्हें 2026 ते 15 मार्च 2027"),
     },
     {
-      value: t("48-Hr Free Timetable Updates", "48 तासांत मोफत वेळापत्रक अपडेट"),
-      label: t(
-        "Revised files emailed free if the Board shifts any date or code",
-        "बोर्डाने कोणतीही तारीख किंवा कोड बदलल्यास सुधारित फाइल्स ईमेलने मोफत",
-      ),
+      n: "48",
+      label: t("hours to a free update", "तासांत मोफत अपडेट"),
+      note: t("if the Board changes a date", "बोर्डाने तारीख बदलल्यास"),
     },
   ];
   return (
-    <section aria-label={t("Planner at a glance", "प्लॅनर एका नजरेत")} className="border-b border-line bg-white py-8 md:py-10">
+    <section aria-label={t("The planner in numbers", "प्लॅनर आकड्यांत")} className="bg-ink-900 grain-dark text-cream">
       <Container>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 md:gap-4">
-          {metrics.map((m, i) => (
-            <div key={i} className="rounded-2xl border border-line bg-paper p-4 md:p-5">
-              <dt className="text-base font-extrabold leading-snug text-navy md:text-[1.05rem]">{m.value}</dt>
-              <dd className="mt-1.5 text-xs leading-relaxed text-muted md:text-sm">{m.label}</dd>
+        <dl className="grid grid-cols-2 md:grid-cols-4">
+          {facts.map((f, i) => (
+            <div
+              key={f.n}
+              className={`flex flex-col py-7 md:py-10 ${i % 2 === 1 ? "border-l border-cream/15 pl-5" : "pr-5"} ${
+                i > 1 ? "border-t border-cream/15 md:border-t-0" : ""
+              } md:border-l md:px-6 md:first:border-l-0 md:first:pl-0`}
+            >
+              <dt className="order-2 mt-1 text-[0.9375rem] font-bold leading-snug text-cream">{f.label}</dt>
+              <dd className="order-1 font-display text-[3.25rem] font-semibold leading-none tabular-nums text-marigold md:text-[4.25rem]">
+                {f.n}
+              </dd>
+              <dd className="order-3 mt-1 text-[0.8125rem] leading-snug text-cream/65">{f.note}</dd>
             </div>
           ))}
         </dl>

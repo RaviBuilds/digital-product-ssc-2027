@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Paid product files. Never commit these (the GitHub repo is public).
 /release-files/
+
+# Original, full-size marketing media. Web copies live in public/media.
+/media-source/

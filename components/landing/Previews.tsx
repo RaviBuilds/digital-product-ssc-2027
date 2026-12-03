@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "./i18n";
+import { InlineCta } from "./InlineCta";
 import { Section } from "./ui";
 
 /** True while a page is rendered inside the zoom lightbox, where type is enlarged. */
@@ -347,14 +348,20 @@ export function Previews() {
   return (
     <Section
       id="previews"
-      eyebrow={t("Page previews", "पानांची झलक")}
-      title={t("Look inside the planner", "प्लॅनरच्या आत डोकावून पाहा")}
+      index={3}
+      kicker={t("Page previews", "पानांची झलक")}
+      title={t("Look inside before you buy.", "खरेदीपूर्वी आत डोकावून पाहा.")}
       intro={t(
-        "Four of the pages you will use most, shown in the same structure as the printed planner.",
-        "तुम्ही सर्वात जास्त वापरणार असलेली चार पाने, छापील प्लॅनरच्या मांडणीप्रमाणेच.",
+        "Four of the pages your child will use most, in the same structure as the printed planner.",
+        "मूल सर्वात जास्त वापरणार असलेली चार पाने, छापील प्लॅनरच्या मांडणीप्रमाणेच.",
       )}
     >
-      <div role="tablist" aria-label={t("Planner pages", "प्लॅनरची पाने")} onKeyDown={onKey} className="mb-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div
+        role="tablist"
+        aria-label={t("Planner pages", "प्लॅनरची पाने")}
+        onKeyDown={onKey}
+        className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:px-0"
+      >
         {TABS.map((tb, i) => (
           <button
             key={tb.id}
@@ -365,43 +372,55 @@ export function Previews() {
             aria-controls="preview-panel"
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className={`rounded-xl border px-3 py-3 text-left transition duration-200 ${
-              i === active ? "border-navy bg-navy text-white shadow-md" : "border-line bg-white text-ink hover:border-navy/40"
+            className={`shrink-0 rounded-t-[12px] px-4 pb-3 pt-3.5 text-left transition duration-200 sm:min-w-[11rem] ${
+              i === active ? "bg-desk text-ink-900" : "bg-ink-900/[0.05] text-ink/75 hover:bg-ink-900/[0.09]"
             }`}
           >
-            <span lang="mr" className="block text-sm font-bold">
+            <span lang="mr" className="block text-[0.9375rem] font-bold leading-snug">
               {tb.label}
             </span>
-            <span className={`text-xs ${i === active ? "text-white/85" : "text-muted"}`}>{t(tb.en, tb.mr)}</span>
+            <span className={`block text-[0.75rem] font-semibold leading-snug ${i === active ? "text-saffron-deep" : "text-ink/55"}`}>
+              {t(tb.en, tb.mr)}
+            </span>
           </button>
         ))}
       </div>
 
-      <div id="preview-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`} className="rounded-2xl bg-[#F3EFE6] p-4 sm:p-6">
+      <div
+        id="preview-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab.id}`}
+        className="-mx-5 bg-desk px-3 py-5 sm:mx-0 sm:rounded-b-[14px] sm:rounded-tr-[14px] sm:p-8"
+      >
         <PageView id={tab.id} />
-        <div className="mt-4 flex justify-center">
+        <div className="mt-5 flex justify-center">
           <button
             type="button"
             onClick={() => setZoomed(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-navy bg-white px-4 text-sm font-semibold text-navy transition hover:bg-navy hover:text-white"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink-900 px-5 text-[0.9375rem] font-bold text-cream transition hover:bg-navy-soft"
           >
             <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <circle cx="8.5" cy="8.5" r="5.5" />
               <path d="m13 13 4 4M8.5 6v5M6 8.5h5" />
             </svg>
-            {t("Zoom / Inspect Full Page", "मोठे करून पूर्ण पान पाहा")}
+            {t("Zoom in on the full page", "मोठे करून पूर्ण पान पाहा")}
           </button>
         </div>
       </div>
 
       {zoomed && <ZoomModal id={tab.id} title={tab.label} onClose={() => setZoomed(false)} />}
 
-      <p className="mt-5 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-[0.8125rem] text-ink/60">
         {t(
-          "Interactive preview of the actual v1.1 Marathi planner structure. Layout simplified for the web.",
-          "v1.1 मराठी प्लॅनरच्या प्रत्यक्ष रचनेची झलक. वेबसाठी मांडणी थोडी सोपी केली आहे.",
+          "Interactive preview of the actual Marathi planner structure. Layout simplified for the web.",
+          "मराठी प्लॅनरच्या प्रत्यक्ष रचनेची झलक. वेबसाठी मांडणी थोडी सोपी केली आहे.",
         )}
       </p>
+
+      <InlineCta
+        className="mt-10"
+        note={t("Pages like these, yours to download and print today.", "अशी पाने, आजच डाउनलोड करून प्रिंट करा.")}
+      />
     </Section>
   );
 }

@@ -1,44 +1,114 @@
 "use client";
 
+import Link from "next/link";
 import { BuyButton } from "./BuyButton";
 import { useT } from "./i18n";
+import { PriceBlock } from "./Price";
 import { useLivePrice } from "./ProductContext";
-import { Container } from "./ui";
+import { AiLabel, Container, Tick, useNumeral } from "./ui";
 import { WhatsAppShare } from "./WhatsAppShare";
-import { PRODUCT } from "@/lib/config";
 
+/** Closing offer: the planner in a parent's hands, the price, the three purchase steps and the refund promise. */
 export function FinalCta() {
   const t = useT();
+  const num = useNumeral();
   const price = useLivePrice();
+  const trust = [
+    t("UPI, GPay, PhonePe or card", "UPI, GPay, PhonePe किंवा कार्ड"),
+    t("Instant download, copy by email", "लगेच डाउनलोड, ईमेलवरही कॉपी"),
+    t("Free update if the Board changes a date", "बोर्डाने तारीख बदलल्यास मोफत अपडेट"),
+  ];
+  const steps = [
+    t("Verify your email and pay", "ईमेल व्हेरिफाय करा, पैसे भरा"),
+    t("Download all 3 files", "तिन्ही फाइल्स डाउनलोड करा"),
+    t("Pick the path (Page 5), print 16–17 pages, start", "मार्ग निवडा (पान 5), 16–17 पाने प्रिंट करा, सुरू करा"),
+  ];
+
   return (
-    <section className="bg-paper pb-14 pt-2 md:pb-20">
+    <section id="buy" aria-labelledby="buy-title" className="bg-ink-900 py-16 text-cream grain-dark md:py-24">
       <Container>
-        <div className="rounded-3xl bg-navy px-6 py-10 text-white shadow-[0_24px_60px_-24px_rgba(16,42,76,0.6)] md:px-12 md:py-14">
-          <span className="inline-block rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-navy">SSC 2027 • v1.1</span>
-          <h2 lang="mr" className="mt-4 text-2xl font-extrabold leading-tight md:text-4xl">
-            दहावी 2027 अभ्यास प्लॅनर
-          </h2>
-          <p className="mt-2 max-w-2xl text-base text-white/85 md:text-lg">
-            {t(
-              "Start any day. The plan works right up to the final 15 March 2027 exam, and a late start means jumping into the current week, not catching up.",
-              "कोणत्याही दिवशी सुरू करा. 15 मार्च 2027 च्या शेवटच्या पेपरपर्यंत प्लॅन उपयोगी पडतो. उशिरा सुरू केल्यास चालू आठवड्यापासून सुरुवात करा, मागचे भरून काढायचे नाही.",
-            )}
-          </p>
-          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-            {price && <p className="text-4xl font-extrabold">{price}</p>}
-            <BuyButton variant="onDark" size="lg">
-              {t("Buy Now", "आत्ताच खरेदी करा")}
-            </BuyButton>
+        <div className="grid grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)] gap-x-5 gap-y-8 md:grid-cols-12 md:gap-x-10 md:gap-y-8">
+          <div className="col-span-2 md:col-span-7 md:col-start-6 md:row-start-1">
+            <p className="font-hand text-xl text-marigold">{t("SSC 2027 Study Planner", "दहावी 2027 अभ्यास प्लॅनर")}</p>
+            <h2
+              id="buy-title"
+              className="mt-2 font-display text-[2.3rem] font-bold leading-[1.15] tracking-[-0.01em] text-balance sm:text-5xl md:text-[3.4rem]"
+            >
+              {t(
+                <>
+                  This evening can <span className="text-marigold">go differently.</span>
+                </>,
+                <>
+                  आजची संध्याकाळ <span className="text-marigold">वेगळी असू शकते.</span>
+                </>,
+              )}
+            </h2>
+            <p className="mt-4 max-w-xl text-[1.0625rem] leading-relaxed text-cream/80 md:text-lg">
+              {t(
+                "Download now, print 16 pages, and your child starts with the current week. No catching up on the weeks gone by.",
+                "आत्ताच डाउनलोड करा, 16 पाने प्रिंट करा, आणि मूल चालू आठवड्यापासून सुरू करते. मागचे आठवडे भरून काढायचे नाहीत.",
+              )}
+            </p>
           </div>
-          <p className="mt-3 text-sm text-white/85">{t("One-time payment • No subscription", "एकदाच पेमेंट • सबस्क्रिप्शन नाही")}</p>
-          <p className="mt-4 text-sm text-white/85">
-            {t("Questions? Write to ", "प्रश्न आहेत? लिहा: ")}
-            <a className="font-semibold underline" href={`mailto:${PRODUCT.email.supportEmail}`}>
-              {PRODUCT.email.supportEmail}
-            </a>
-          </p>
-          <div className="mt-4 inline-block rounded-lg bg-white px-3 py-2">
-            <WhatsAppShare />
+
+          <figure className="col-start-1 row-start-2 min-w-0 md:col-span-5 md:col-start-1 md:row-span-3 md:row-start-1 md:self-center">
+            <div className="overflow-hidden rounded-[1.1rem] ring-1 ring-cream/15 md:mr-auto md:max-w-[22rem] md:rounded-[1.4rem]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/media/mother-with-planner.webp"
+                alt={t(
+                  "A mother holds the printed दहावी 2027 अभ्यास प्लॅनर and smiles",
+                  "हातात छापील दहावी 2027 अभ्यास प्लॅनर घेतलेली हसरी आई",
+                )}
+                width={498}
+                height={885}
+                loading="lazy"
+                decoding="async"
+                className="aspect-[9/16] w-full object-cover"
+              />
+            </div>
+            <figcaption>
+              <AiLabel className="mt-2 block text-cream/50" />
+            </figcaption>
+          </figure>
+
+          <div className="col-start-2 row-start-2 min-w-0 self-center md:col-span-7 md:col-start-6 md:row-start-2 md:flex md:items-center md:gap-10 md:border-y md:border-cream/15 md:py-6">
+            <PriceBlock tone="dark" className="md:shrink-0" />
+            <ul className="mt-4 space-y-2.5 border-t border-cream/15 pt-4 md:mt-0 md:border-l md:border-t-0 md:pl-10 md:pt-0">
+              {trust.map((x) => (
+                <li key={x} className="flex gap-2 text-[0.9375rem] font-bold leading-snug text-cream">
+                  <Tick className="mt-px h-[1.15rem] w-[1.15rem] text-marigold" />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="col-span-2 row-start-3 min-w-0 md:col-span-7 md:col-start-6 md:row-start-3">
+            <BuyButton variant="onDark" size="lg" arrow className="w-full sm:w-auto sm:min-w-[22rem]">
+              {price ? t(`Download now for ${price}`, `${price} मध्ये आत्ताच डाउनलोड करा`) : t("Download now", "आत्ताच डाउनलोड करा")}
+            </BuyButton>
+            <p className="mt-3 text-[0.875rem] leading-relaxed text-cream/70">
+              {t("Charged but no working files? We refund you. ", "पैसे कापले गेले पण फाइल्स मिळाल्या नाहीत? आम्ही पैसे परत करतो. ")}
+              <Link href="/refund-policy/" className="font-bold text-cream underline decoration-cream/40 underline-offset-4 hover:decoration-cream">
+                {t("Refund policy", "परतावा धोरण")}
+              </Link>
+            </p>
+
+            <ol className="mt-8 grid gap-4 border-t border-cream/15 pt-6 sm:grid-cols-3 sm:gap-6">
+              {steps.map((s, i) => (
+                <li key={s} className="flex gap-3 sm:block">
+                  <span aria-hidden className="font-display text-[1.6rem] font-semibold leading-none text-marigold">
+                    {num(i + 1)}
+                  </span>
+                  <span className="text-[0.9375rem] font-semibold leading-snug text-cream/85 sm:mt-2 sm:block">{s}</span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-8">
+              <WhatsAppShare tone="dark" label={t("Send this to other parents on WhatsApp", "वर्गातील इतर पालकांना WhatsApp वर पाठवा")} />
+            </div>
           </div>
         </div>
       </Container>
