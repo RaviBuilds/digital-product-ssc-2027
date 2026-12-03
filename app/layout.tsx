@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { PRODUCT } from "@/lib/config";
+import { META_PIXEL_ID, metaPixelBaseCode } from "@/lib/metaPixel";
+import { MetaPixelRouteTracker } from "@/components/MetaPixelRouteTracker";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -56,7 +58,21 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} ${devanagari.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-paper font-sans text-ink">{children}</body>
+      <head>
+        {META_PIXEL_ID && <script id="meta-pixel" dangerouslySetInnerHTML={{ __html: metaPixelBaseCode(META_PIXEL_ID) }} />}
+      </head>
+      <body className="flex min-h-full flex-col bg-paper font-sans text-ink">
+        {META_PIXEL_ID && (
+          <>
+            <noscript>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img height="1" width="1" style={{ display: "none" }} alt="" src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`} />
+            </noscript>
+            <MetaPixelRouteTracker />
+          </>
+        )}
+        {children}
+      </body>
     </html>
   );
 }

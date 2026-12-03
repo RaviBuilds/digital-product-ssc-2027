@@ -14,6 +14,8 @@ import { API_BASE_URL } from "@/lib/config";
 export interface OrderSession {
   orderReference: string;
   statusToken: string;
+  /** Order amount from order creation, used only for the ad Purchase event. Absent for sessions adopted without it. */
+  amountPaise?: number;
   /** Present only until the server has confirmed the payment. */
   payment?: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 }
@@ -73,7 +75,7 @@ export function loadOrderSession(): OrderSession | null {
 
 export function clearPaymentProof(): void {
   const s = loadOrderSession();
-  if (s?.payment) saveOrderSession({ orderReference: s.orderReference, statusToken: s.statusToken });
+  if (s?.payment) saveOrderSession({ orderReference: s.orderReference, statusToken: s.statusToken, amountPaise: s.amountPaise });
 }
 
 /** Reads `#ref=...&t=...` (the hand-off from checkout), stores it, and removes it from the address bar. */
@@ -84,7 +86,13 @@ export function adoptFragmentSession(): void {
   const statusToken = params.get("t");
   if (!orderReference || !statusToken) return;
   const existing = loadOrderSession();
-  saveOrderSession({ orderReference, statusToken, ...(existing?.orderReference === orderReference && existing.payment ? { payment: existing.payment } : {}) });
+  const same = existing?.orderReference === orderReference ? existing : null;
+  saveOrderSession({
+    orderReference,
+    statusToken,
+    ...(same?.amountPaise != null ? { amountPaise: same.amountPaise } : {}),
+    ...(same?.payment ? { payment: same.payment } : {}),
+  });
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 export type StatusFetch =

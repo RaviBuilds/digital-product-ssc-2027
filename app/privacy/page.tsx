@@ -8,7 +8,7 @@ export default function Page() {
     <Shell>
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-10 leading-relaxed">
         <h1 className="text-2xl font-bold">Privacy policy</h1>
-        <p className="text-sm text-slate-600">Last updated: 1 December 2026</p>
+        <p className="text-sm text-slate-600">Last updated: 3 December 2026</p>
 
         <p>
           This page explains what information PHIXL collects when you buy a digital product here, why, and who else handles it. We keep it to what we need to sell
@@ -52,8 +52,14 @@ export default function Page() {
           <li>
             <strong>Cloudflare</strong> hosts our website, our server code, our database and the private storage that holds the product files.
           </li>
+          <li>
+            <strong>Meta (Facebook)</strong>: our pages use the Meta Pixel to measure our Facebook and Instagram ads. It records page visits, the start
+            of a checkout and completed purchases (product, amount and order reference), and sets a Meta cookie in your browser. We do not send Meta your
+            email address. Meta handles this data under its own privacy policy. You can limit it in your Facebook ad settings or by blocking third-party
+            cookies and trackers in your browser.
+          </li>
         </ul>
-        <p>These providers act for us and may process data outside India. We do not sell your information and we do not use it for advertising.</p>
+        <p>These providers act for us and may process data outside India. We do not sell your information. Apart from the ad measurement by Meta described above, we do not use it for advertising.</p>
 
         <h2 className="pt-2 text-lg font-semibold">4. How long we keep it</h2>
         <p>

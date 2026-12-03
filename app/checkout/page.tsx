@@ -17,6 +17,7 @@ import {
   type RazorpaySuccess,
 } from "@/lib/razorpay";
 import { saveOrderSession } from "@/lib/orderStatus";
+import { trackInitiateCheckout } from "@/lib/metaPixel";
 
 type Phase = "email" | "sending" | "code" | "verifying" | "verified";
 /** idle -> creating (server order) -> open (Razorpay window) -> forwarding (callback + server verification) */
@@ -95,6 +96,14 @@ export default function Checkout() {
   // Synchronous guard: state updates are async, so a fast double click could otherwise start two orders.
   const submitLock = useRef(false);
   const returnedFromRazorpay = useRef(false);
+  // InitiateCheckout is sent once per checkout visit: on email verification or on Continue to payment, whichever comes first.
+  const checkoutTracked = useRef(false);
+
+  function trackCheckoutOnce() {
+    if (checkoutTracked.current || state.status !== "ready") return;
+    checkoutTracked.current = true;
+    trackInitiateCheckout(state.product.pricePaise);
+  }
 
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -129,6 +138,7 @@ export default function Checkout() {
       setVerificationToken(res.verificationToken);
       idempotencyKey.current = crypto.randomUUID();
       setPhase("verified");
+      trackCheckoutOnce();
     } catch (err) {
       const d = describe(err);
       setNotice(d.notice);
@@ -157,10 +167,10 @@ export default function Checkout() {
    * what the server reports. A pending answer, a gateway timeout or a lost connection are not failures: the webhook and
    * scheduled reconciliation can still confirm the payment, and the status page keeps checking.
    */
-  async function finish(order: { orderReference: string; statusToken: string }, response: RazorpaySuccess) {
+  async function finish(order: { orderReference: string; statusToken: string; amountPaise: number }, response: RazorpaySuccess) {
     setPay("forwarding");
     // Kept for the status page (this tab only). The token is a capability for this one order and is never put in a query string.
-    saveOrderSession({ orderReference: order.orderReference, statusToken: order.statusToken, payment: response });
+    saveOrderSession({ orderReference: order.orderReference, statusToken: order.statusToken, amountPaise: order.amountPaise, payment: response });
     await forwardCallback(order.orderReference, response);
     const outcome = await verifyWithRetry(order.orderReference, response);
     const hand = `#ref=${encodeURIComponent(order.orderReference)}&t=${encodeURIComponent(order.statusToken)}`;
@@ -181,6 +191,7 @@ export default function Checkout() {
   async function startPayment() {
     if (submitLock.current || !canContinue || !verificationToken || state.status !== "ready") return;
     submitLock.current = true;
+    trackCheckoutOnce();
     setNotice(null);
     setPay("creating");
     try {

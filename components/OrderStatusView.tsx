@@ -2,9 +2,11 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import type { DownloadLink, OrderStatusResponse } from "@phixl/shared-types";
+import type { DownloadLink, OrderStage, OrderStatusResponse } from "@phixl/shared-types";
 import { PRODUCT } from "@/lib/config";
 import { verifyPayment } from "@/lib/razorpay";
+import { fetchProduct } from "@/lib/api";
+import { trackPurchaseOnce } from "@/lib/metaPixel";
 import {
   MAX_POLL_SECONDS,
   adoptFragmentSession,
@@ -79,6 +81,15 @@ function EmailLine({ status }: { status: NonNullable<OrderStatusResponse["email"
   return <p className="text-sm text-slate-700">{text}</p>;
 }
 
+/** Stages where the server has confirmed the payment. A refunded order is not reported as a purchase. */
+const PAID_STAGES: ReadonlySet<OrderStage> = new Set([
+  "payment_verified",
+  "fulfilment_processing",
+  "fulfilment_ready",
+  "fulfilment_delayed",
+  "fulfilment_unavailable",
+]);
+
 export function OrderStatusView() {
   // undefined = still reading the browser session (server render); null = none found.
   const session = useSyncExternalStore(subscribeOrderSession, getOrderSessionSnapshot, () => undefined);
@@ -145,6 +156,24 @@ export function OrderStatusView() {
       if (timer) clearTimeout(timer);
     };
   }, [session]);
+
+  // Ad Purchase event, once per paid order. The amount comes from order creation; a session adopted without it falls back
+  // to the current product price.
+  const paidReference = status && PAID_STAGES.has(status.stage) ? status.orderReference : null;
+  const productSlug = status?.productSlug;
+  const knownAmount = session?.amountPaise;
+  useEffect(() => {
+    if (!paidReference || !productSlug) return;
+    if (knownAmount != null) {
+      trackPurchaseOnce(paidReference, knownAmount);
+      return;
+    }
+    const controller = new AbortController();
+    fetchProduct(productSlug, controller.signal)
+      .then((p) => trackPurchaseOnce(paidReference, p.pricePaise))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [paidReference, productSlug, knownAmount]);
 
   const ref = status?.orderReference ?? session?.orderReference;
 
