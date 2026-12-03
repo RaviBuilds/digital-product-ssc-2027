@@ -100,7 +100,8 @@ export async function sendOtp(
       )
       .bind(logId, product.id, email, summary.slice(0, 200), failure ? JSON.stringify(failure).slice(0, 600) : null, iso, iso)
       .run();
-    console.error(`[otp] email_delivery_failed ${summary}`);    return { ok: false, code: "email_delivery_failed" };
+    console.error(`[otp] email_delivery_failed ${summary}`);
+    return { ok: false, code: "email_delivery_failed" };
   }
 
   const expiresAt = new Date(now.getTime() + ctx.ttlMinutes * 60_000).toISOString();

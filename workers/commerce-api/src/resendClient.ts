@@ -95,6 +95,13 @@ export interface ResendRequest {
   headers?: Record<string, string>;
 }
 
+const RETRY_DELAY_MS = 300;
+
+/** Safe key diagnostics for logs: presence, length and prefix only. Never the value. */
+export function describeKey(apiKey: string | undefined): string {
+  return `hasKey=${Boolean(apiKey)} keyLength=${apiKey?.length ?? 0} startsWith_re_=${apiKey?.startsWith("re_") ?? false}`;
+}
+
 /**
  * Calls Resend. `fetchFn` must be invoked as a free function: in Workers, calling the global
  * `fetch` as a method of another object throws "Illegal invocation".
@@ -105,6 +112,7 @@ export async function resendCall(
   req: ResendRequest,
 ): Promise<CallOutcome> {
   if (!apiKey) {
+    console.error(`[resend] ${describeKey(apiKey)}`);
     return {
       ok: false,
       failure: { kind: "missing_api_key", status: null, providerName: null, providerMessage: "RESEND_API_KEY is not set", requestId: null, errorName: null, cause: null },
@@ -112,14 +120,26 @@ export async function resendCall(
   }
   let res: Response;
   try {
-    res = await fetchFn(`https://api.resend.com${req.path}`, {
-      method: req.method,
-      headers: { ...req.headers, Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: req.body === undefined ? undefined : JSON.stringify(req.body),
-      signal: AbortSignal.timeout(req.timeoutMs ?? 8000),
-    });
+    const send = () =>
+      fetchFn(`https://api.resend.com${req.path}`, {
+        method: req.method,
+        headers: { ...req.headers, Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: req.body === undefined ? undefined : JSON.stringify(req.body),
+        signal: AbortSignal.timeout(req.timeoutMs ?? 8000),
+      });
+    try {
+      res = await send();
+    } catch (first) {
+      // One retry after 300 ms, only for connection-level failures (for example "Network connection lost").
+      // Timeouts and bugs in our own code are not retried. Confirmation emails carry an Idempotency-Key, so a retry cannot double-send them.
+      if (classifyException(first).kind !== "network") throw first;
+      console.warn("[resend] transient network error, retrying once");
+      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      res = await send();
+    }
   } catch (err) {
     const c = classifyException(err);
+    console.error(`[resend] request failed ${describeKey(apiKey)} kind=${c.kind}`);
     return {
       ok: false,
       failure: { kind: c.kind, status: null, providerName: null, providerMessage: null, requestId: null, errorName: c.errorName, cause: c.cause },
@@ -128,15 +148,33 @@ export async function resendCall(
 
   const requestId = res.headers.get("x-request-id") ?? res.headers.get("cf-ray");
   let body: Record<string, unknown> = {};
+  let rawText = "";
   try {
-    body = (await res.json()) as Record<string, unknown>;
+    rawText = await res.text();
+    const parsed: unknown = JSON.parse(rawText);
+    if (parsed && typeof parsed === "object") body = parsed as Record<string, unknown>;
   } catch {
-    // Non-JSON body: keep the empty object.
+    // Non-JSON body: keep the empty object; rawText is used as a redacted fallback message below.
   }
   if (res.ok) return { ok: true, status: res.status, body, requestId };
 
-  const name = typeof body.name === "string" ? body.name : null;
-  const message = typeof body.message === "string" ? redact(body.message, [apiKey]) : null;
+  // Resend normally answers {statusCode, name, message}. Also accept {error: {name, message}} / {error: "text"} and a plain-text body,
+  // so a 400 always carries the reason. Everything passes through redact() (keys, emails, 6-digit runs, 240 char cap).
+  const nested = body.error && typeof body.error === "object" ? (body.error as Record<string, unknown>) : null;
+  console.error(`[resend] http=${res.status} ${describeKey(apiKey)}`);
+  const name =
+    typeof body.name === "string" ? body.name : typeof nested?.name === "string" ? (nested.name as string) : null;
+  const rawMessage =
+    typeof body.message === "string"
+      ? body.message
+      : typeof nested?.message === "string"
+        ? (nested.message as string)
+        : typeof body.error === "string"
+          ? body.error
+          : rawText && Object.keys(body).length === 0
+            ? `non-json body: ${rawText}`
+            : null;
+  const message = rawMessage ? redact(rawMessage.replace(/\s+/g, " "), [apiKey]) : null;
   return {
     ok: false,
     failure: {
