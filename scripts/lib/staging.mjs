@@ -77,7 +77,8 @@ export function checkStagingConfig(cfg, { requireDeployed = true } = {}) {
   if (cfg.vars.RAZORPAY_MODE !== "test") bad('env.staging.vars.RAZORPAY_MODE must be "test".');
   if (!/^[^\s@,]+@[^\s@,]+$/.test((cfg.vars.STAGING_EMAIL_ALLOWLIST ?? "").split(/[,\s]+/)[0] ?? "")) bad("env.staging.vars.STAGING_EMAIL_ALLOWLIST must list at least one address (an empty list blocks every email).");
   if (cfg.prodVars && cfg.prodVars.ENVIRONMENT !== "production") bad('env.production.vars.ENVIRONMENT must be "production".');
-  if (cfg.prodVars && cfg.prodVars.RAZORPAY_MODE !== "test") bad('env.production.vars.RAZORPAY_MODE must stay "test" until Live Mode is approved.');
+  // Production may be "test" or "live" (the Worker itself refuses live anywhere but production, and requires an rzp_live_ key).
+  if (cfg.prodVars && !["test", "live"].includes(cfg.prodVars.RAZORPAY_MODE)) bad('env.production.vars.RAZORPAY_MODE must be "test" or "live".');
   if (cfg.activeCronOnStaging) bad("A cron trigger is active on staging. Enable it only deliberately (docs/PHASE_2D_1_STAGING_REPORT.md).");
   if (cfg.activeCronOnProduction) bad("A cron trigger is active on the production Worker. It must stay disabled until approved.");
   if (requireDeployed) {

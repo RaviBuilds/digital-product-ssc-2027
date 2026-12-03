@@ -17,7 +17,7 @@ import { hashIp, sendOtp, verifyOtp, type OtpContext, type ProductRef } from "./
 import { findProductBySlug, listActiveProductDomains } from "./products";
 import { createOrder, hashIpFor, recordPaymentCallback, type Failure, type OrderContext } from "./orders";
 import { verifyPayment, type PaymentContext } from "./payments";
-import { assertTestMode, createRazorpayClient, type RazorpayClient } from "./razorpay";
+import { createRazorpayClient, resolveRazorpayCredentials, type RazorpayClient } from "./razorpay";
 import { reconcilePendingOrders } from "./reconcile";
 import { createOrderSchema, issuePaths, paymentCallbackSchema, sendOtpSchema, verifyOtpSchema, verifyPaymentSchema } from "./schemas";
 import { handleRazorpayWebhook } from "./webhooks";
@@ -271,8 +271,8 @@ async function paymentPrelude<T>(
 }
 
 function orderContext(env: Env, deps: Deps): OrderContext | null {
-  // Test Mode only: live keys, or any other mode, are refused here before a request can reach Razorpay.
-  const creds = assertTestMode(env.RAZORPAY_MODE, { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
+  // Test Mode anywhere, Live Mode only on the production Worker with a live key. Anything else is refused before a request can reach Razorpay.
+  const creds = resolveRazorpayCredentials(env, { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
   if (!creds) return null;
   return {
     db: env.DB,
@@ -299,7 +299,7 @@ async function handleCreateOrder(request: Request, env: Env, deps: Deps, cors: R
   }
   const ctx = orderContext(env, deps);
   if (!ctx) {
-    console.error("[orders] Razorpay is not configured for Test Mode (RAZORPAY_MODE=test and an rzp_test_ key are required)");
+    console.error("[orders] Razorpay is not configured (RAZORPAY_MODE=test with an rzp_test_ key, or RAZORPAY_MODE=live with an rzp_live_ key on production only)");
     return errorResponse(500, "server_misconfigured", "The service is not available right now.", cors);
   }
   try {
@@ -339,7 +339,7 @@ async function handleVerifyPayment(request: Request, env: Env, deps: Deps, cors:
   if ("error" in pre) return pre.error;
   const ctx = paymentContext(env, deps);
   if (!ctx) {
-    console.error("[payments] Razorpay is not configured for Test Mode (RAZORPAY_MODE=test and an rzp_test_ key are required)");
+    console.error("[payments] Razorpay is not configured (RAZORPAY_MODE=test with an rzp_test_ key, or RAZORPAY_MODE=live with an rzp_live_ key on production only)");
     return errorResponse(500, "server_misconfigured", "The service is not available right now.", cors);
   }
   try {
@@ -354,7 +354,7 @@ async function handleVerifyPayment(request: Request, env: Env, deps: Deps, cors:
 }
 
 function paymentContext(env: Env, deps: Deps): PaymentContext | null {
-  const creds = assertTestMode(env.RAZORPAY_MODE, { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
+  const creds = resolveRazorpayCredentials(env, { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
   if (!creds) return null;
   return {
     db: env.DB,
@@ -488,10 +488,12 @@ async function handleDownloadRoute(request: Request, env: Env, deps: Deps, cors:
 }
 
 async function handleWebhook(request: Request, env: Env, deps: Deps, execCtx?: ExecutionContext): Promise<Response> {
-  // Test Mode only. Webhook delivery is not a browser request, so there is no CORS and no Origin check.
+  // Webhook delivery is not a browser request, so there is no CORS and no Origin check. Same mode rule as orders and payments:
+  // Test Mode anywhere, Live Mode only on production with a live key configured.
   const headers = { "Content-Type": "application/json" };
-  if (env.RAZORPAY_MODE !== "test") {
-    console.error("[webhook] RAZORPAY_MODE must be test");
+  const modeOk = env.RAZORPAY_MODE === "test" || resolveRazorpayCredentials(env, { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET }) !== null;
+  if (!modeOk) {
+    console.error("[webhook] RAZORPAY_MODE must be test, or live on production with an rzp_live_ key");
     return new Response(JSON.stringify({ error: { code: "server_misconfigured", message: "The service is not available right now." } }), { status: 500, headers });
   }
   const r = await handleRazorpayWebhook(

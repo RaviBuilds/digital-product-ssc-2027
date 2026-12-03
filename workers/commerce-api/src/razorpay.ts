@@ -85,6 +85,23 @@ export function assertTestMode(mode: string | undefined, creds: Partial<Razorpay
   return { keyId: creds.keyId, keySecret: creds.keySecret };
 }
 
+/**
+ * Which Razorpay mode this deployment may use, and with which credentials. Test Mode is allowed everywhere (rzp_test_ key).
+ * Live Mode is allowed ONLY on the production Worker (ENVIRONMENT=production) with an rzp_live_ key. Local development and
+ * staging can therefore never reach Live Razorpay, whatever RAZORPAY_MODE or keys they are given, and a mode/key mismatch
+ * (live mode with a test key, test mode with a live key) is refused before any request is made.
+ */
+export function resolveRazorpayCredentials(
+  deployment: { RAZORPAY_MODE?: string; ENVIRONMENT?: string },
+  creds: Partial<RazorpayCredentials>,
+): RazorpayCredentials | null {
+  if (deployment.RAZORPAY_MODE === "test") return assertTestMode("test", creds);
+  if (deployment.RAZORPAY_MODE !== "live" || deployment.ENVIRONMENT !== "production") return null;
+  if (!creds.keyId || !/^rzp_live_[A-Za-z0-9]+$/.test(creds.keyId)) return null;
+  if (!creds.keySecret) return null;
+  return { keyId: creds.keyId, keySecret: creds.keySecret };
+}
+
 export interface RazorpayClient {
   createOrder(input: { amountPaise: number; receipt: string; notes: Record<string, string> }): Promise<RazorpayOrder>;
   findOrderByReceipt(receipt: string): Promise<RazorpayOrder | null>;
