@@ -118,7 +118,7 @@ name = "phixl-commerce-api"
 
 [env.production.vars]
 ENVIRONMENT = "production"
-RAZORPAY_MODE = "test"
+RAZORPAY_MODE = "live"
 OTP_TTL_MINUTES = "10"
 OTP_MAX_ATTEMPTS = "5"
 DOWNLOAD_TOKEN_TTL_HOURS = "72"
