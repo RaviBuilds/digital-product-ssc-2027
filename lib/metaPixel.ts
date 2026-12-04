@@ -28,6 +28,20 @@ export function trackPixel(event: string, params?: Record<string, unknown>, opti
   }
 }
 
+/**
+ * Sends a custom event (fbq "trackCustom"), for example `GuideCtaClick`. Same gating and error handling as `trackPixel`.
+ * Params must not contain personal data.
+ */
+export function trackCustomPixel(event: string, params?: Record<string, unknown>): void {
+  if (!META_PIXEL_ID || typeof window === "undefined") return;
+  const fbq = (window as Window & { fbq?: Fbq }).fbq;
+  try {
+    fbq?.("trackCustom", event, params ?? {});
+  } catch {
+    // A tracking failure must never break navigation.
+  }
+}
+
 const PRODUCT_FIELDS = {
   content_name: "SSC 2027 Marathi Study Planner",
   content_ids: ["ssc-2027"],

@@ -16,6 +16,13 @@ import { Faq } from "@/components/landing/Faq";
 import { FinalCta } from "@/components/landing/FinalCta";
 import { StickyBuyBar } from "@/components/landing/StickyBuyBar";
 import { LangSync } from "@/components/landing/LangSync";
+import { FreeGuides } from "@/components/landing/FreeGuides";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { getRoute } from "@/lib/seo/routes";
+import { graph, productNode } from "@/lib/seo/schema";
+
+export const metadata = buildMetadata("/");
 
 /**
  * Landing page, ordered for a parent arriving from an ad: promise and price, the problem at home,
@@ -24,6 +31,7 @@ import { LangSync } from "@/components/landing/LangSync";
 export default function Home() {
   return (
     <ProductProvider>
+      <JsonLd data={graph(productNode(getRoute("/").description))} />
       <HomeFrame fontClass={homeFontVariables}>
         <LangSync />
         <Navbar />
@@ -39,6 +47,7 @@ export default function Home() {
             <Roadmap />
             <Honest />
             <Faq />
+            <FreeGuides />
             <FinalCta />
           </Shell>
         </div>

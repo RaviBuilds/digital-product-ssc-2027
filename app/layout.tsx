@@ -4,6 +4,9 @@ import "./globals.css";
 import { PRODUCT } from "@/lib/config";
 import { META_PIXEL_ID, metaPixelBaseCode } from "@/lib/metaPixel";
 import { MetaPixelRouteTracker } from "@/components/MetaPixelRouteTracker";
+import { GA_ID, googleTagBaseCode } from "@/lib/analytics";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { graph, organizationNode, websiteNode } from "@/lib/seo/schema";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -27,12 +30,13 @@ export const metadata: Metadata = {
   description,
   metadataBase: new URL(`https://${PRODUCT.domain}`),
   icons: { icon: "/logo.png", apple: "/logo.png" },
+  // Search Console HTML-tag verification. Emitted only when the owner sets the token at build time.
+  ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION } } : {}),
   openGraph: {
     type: "website",
     siteName: "PHIXL",
     title: "दहावी 2027 अभ्यास प्लॅनर | SSC 2027 Marathi Study Planner",
     description,
-    url: "/",
     images: [
       {
         url: "/cover-laptop.webp",
@@ -60,8 +64,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${jakarta.variable} ${devanagari.variable} h-full antialiased`}>
       <head>
         {META_PIXEL_ID && <script id="meta-pixel" dangerouslySetInnerHTML={{ __html: metaPixelBaseCode(META_PIXEL_ID) }} />}
+        {GA_ID && <script id="google-tag" dangerouslySetInnerHTML={{ __html: googleTagBaseCode(GA_ID) }} />}
       </head>
       <body className="flex min-h-full flex-col bg-paper font-sans text-ink">
+        {GA_ID.startsWith("GTM-") && (
+          <noscript>
+            <iframe src={`https://www.googletagmanager.com/ns.html?id=${GA_ID}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
+          </noscript>
+        )}
+        <JsonLd data={graph(organizationNode(), websiteNode())} />
         {META_PIXEL_ID && (
           <>
             <noscript>

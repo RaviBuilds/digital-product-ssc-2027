@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { PRODUCT } from "@/lib/config";
+import { buildPolicyMetadata } from "@/lib/seo/metadata";
+
+export const metadata = buildPolicyMetadata("/privacy/");
 
 export default function Page() {
   const support = PRODUCT.email.supportEmail;
@@ -8,7 +11,7 @@ export default function Page() {
     <Shell>
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-10 leading-relaxed">
         <h1 className="text-2xl font-bold">Privacy policy</h1>
-        <p className="text-sm text-slate-600">Last updated: 3 December 2026</p>
+        <p className="text-sm text-slate-600">Last updated: 5 December 2026</p>
 
         <p>
           This page explains what information PHIXL collects when you buy a digital product here, why, and who else handles it. We keep it to what we need to sell
@@ -58,8 +61,15 @@ export default function Page() {
             email address. Meta handles this data under its own privacy policy. You can limit it in your Facebook ad settings or by blocking third-party
             cookies and trackers in your browser.
           </li>
+          <li>
+            <strong>Google (Google Tag Manager and Google Analytics)</strong>: our pages load a Google tag to measure how people use the site. It records
+            which pages are viewed, clicks on our buttons (for example the buttons on our free guides), the device and browser type and an approximate
+            location, and it sets Google cookies in your browser. We do not send Google your email address or payment details. Google handles this data
+            under its own privacy policy. You can limit it with Google&apos;s ad settings, the Google Analytics opt-out browser add-on, or by blocking
+            third-party cookies and trackers in your browser.
+          </li>
         </ul>
-        <p>These providers act for us and may process data outside India. We do not sell your information. Apart from the ad measurement by Meta described above, we do not use it for advertising.</p>
+        <p>These providers act for us and may process data outside India. We do not sell your information. Apart from the ad measurement by Meta and the usage measurement by Google described above, we do not use it for advertising.</p>
 
         <h2 className="pt-2 text-lg font-semibold">4. How long we keep it</h2>
         <p>

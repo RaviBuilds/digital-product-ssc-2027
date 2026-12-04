@@ -80,7 +80,7 @@ function useSizes() {
 
 const blank = <span className="inline-block h-3 w-8 border-b border-dashed border-muted/70 align-middle" />;
 
-function WeeklyCard() {
+export function WeeklyCard() {
   const s = useSizes();
   const subjects = ["गणित", "विज्ञान", "सामाजिक शास्त्रे", "मराठी", "दुसरी भाषा", "इंग्रजी"];
   return (
@@ -130,7 +130,7 @@ function WeeklyCard() {
   );
 }
 
-function ExamGap() {
+export function ExamGap() {
   const s = useSizes();
   const row = `grid grid-cols-[5.25rem_1fr] gap-3 border-b border-[#d9d3c5] py-2 ${s.small}`;
   return (
@@ -178,7 +178,7 @@ function ExamGap() {
   );
 }
 
-function MistakeLog() {
+export function MistakeLog() {
   const s = useSizes();
   const z = useContext(ZoomCtx);
   const tags = ["समजले नव्हते", "घाईत चूक", "वेळ कमी पडला", "अजून शिकायचे आहे"];

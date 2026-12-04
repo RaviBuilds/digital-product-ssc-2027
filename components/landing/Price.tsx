@@ -2,32 +2,20 @@
 
 import { useT } from "./i18n";
 import { useStore } from "./ProductContext";
-import { formatPrice } from "@/lib/config";
+import { PRODUCT, formatPrice } from "@/lib/config";
 import { PriceTag } from "./ui";
 
 /** 30 Nov 2026 to 15 Mar 2027, both days included. */
 export const PLAN_DAYS = 106;
 
 /**
- * Live price from the commerce API, a skeleton while loading, or a calm retry. The per-day stamp is shown
+ * Live price from the commerce API, the catalogue price while loading, or a calm retry. The per-day stamp is shown
  * only when the live price really is under ₹1 a day across the plan.
  */
 export function PriceBlock({ tone = "light", className = "" }: { tone?: "light" | "dark"; className?: string }) {
   const store = useStore();
   const t = useT();
   const dark = tone === "dark";
-
-  if (store.status === "loading") {
-    return (
-      <div className={className}>
-        <div
-          aria-busy="true"
-          aria-label={t("Loading price", "किंमत लोड होत आहे")}
-          className={`h-14 w-28 animate-pulse rounded-lg ${dark ? "bg-cream/15" : "bg-ink-900/10"}`}
-        />
-      </div>
-    );
-  }
 
   if (store.status === "error") {
     return (
@@ -46,7 +34,8 @@ export function PriceBlock({ tone = "light", className = "" }: { tone?: "light" 
     );
   }
 
-  const paise = store.product.pricePaise;
+  // While the API call is in flight, show the catalogue price so "₹99" is already in the static HTML and on slow phones. The API still decides the real charge at checkout.
+  const paise = store.status === "ready" ? store.product.pricePaise : PRODUCT.pricePaise;
   const underRupeeADay = paise / PLAN_DAYS < 100;
   return (
     <div className={className}>

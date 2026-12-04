@@ -1,0 +1,6 @@
+# Cloudflare Pages custom headers. Keeps the *.pages.dev copies of the site out of search results,
+# so only https://ssc.phixl.online is indexed. https://developers.cloudflare.com/pages/configuration/headers/
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

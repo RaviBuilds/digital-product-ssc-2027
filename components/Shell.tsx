@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PRODUCT } from "@/lib/config";
+import { GUIDE_ROUTES } from "@/lib/seo/routes";
 
 export function SiteFooter() {
   return (
@@ -19,6 +20,18 @@ export function SiteFooter() {
             स्वतंत्र प्लॅनर - बोर्डाचे अधिकृत प्रकाशन नाही
           </span>
         </p>
+        <nav aria-label="Free SSC 2027 guides" className="space-y-2">
+          <p className="font-bold text-navy">Free SSC 2027 guides <span lang="mr">/ मोफत मार्गदर्शक</span></p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {GUIDE_ROUTES.map((r) => (
+              <li key={r.path}>
+                <Link className="underline underline-offset-2 hover:text-navy" href={r.path} lang={r.lang}>
+                  {r.shortName}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
           <Link className="underline underline-offset-2 hover:text-navy" href="/privacy/">Privacy</Link>
           <Link className="underline underline-offset-2 hover:text-navy" href="/terms/">Terms</Link>

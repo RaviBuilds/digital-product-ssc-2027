@@ -10,6 +10,7 @@
     "seed:sql": "node --experimental-strip-types scripts/seed-products.mjs",
     "test:worker": "npm --prefix workers/commerce-api test",
     "check:api": "node scripts/check-product-api.mjs",
+    "check:seo": "node --experimental-strip-types scripts/check-seo.mjs",
     "reconcile:test-payment": "node scripts/reconcile-test-payment.mjs",
     "fixtures:local": "node --experimental-strip-types scripts/fixtures-local.mjs",
     "upload:assets": "node scripts/upload-release-assets.mjs",

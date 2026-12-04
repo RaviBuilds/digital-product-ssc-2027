@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { PRODUCT } from "@/lib/config";
+import { buildPolicyMetadata } from "@/lib/seo/metadata";
+
+export const metadata = buildPolicyMetadata("/terms/");
 
 export default function Page() {
   const support = PRODUCT.email.supportEmail;
