@@ -24,7 +24,7 @@ export function StickyGuideCta({ guide, lang }: { guide: string; lang: RouteLang
   }, []);
 
   const price = formatPrice(PRODUCT.pricePaise);
-  const label = lang === "mr" ? "दहावी 2027 प्लॅनर" : "SSC 2027 planner";
+  const label = lang === "mr" ? "मराठी + Semi-English प्लॅनर" : "Marathi + Semi-English planner";
   const button = lang === "mr" ? "प्लॅनर घ्या" : "Get it";
 
   return (

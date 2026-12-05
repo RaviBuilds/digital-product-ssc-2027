@@ -42,26 +42,58 @@ function Support({ email, reference }: { email?: string; reference?: string }) {
   );
 }
 
+/**
+ * Bundle editions. A download whose asset slug ends in "-semi" is Semi-English; everything else is Marathi Medium.
+ * Orders for releases up to v1.2 have no "-semi" files and keep the single flat list.
+ */
+const EDITIONS = [
+  { id: "mr", heading: "मराठी माध्यम (Marathi Medium)", match: (slug: string) => !/-semi$/.test(slug) },
+  { id: "semi", heading: "Semi-English (Maths & Science in English)", match: (slug: string) => /-semi$/.test(slug) },
+] as const;
+
+function DownloadItem({ d }: { d: DownloadLink }) {
+  return (
+    <li className="rounded-lg border border-slate-200 p-4">
+      <p className="font-semibold">{d.label}</p>
+      <p className="text-sm text-slate-500">{d.fileName}</p>
+      <p className="mt-1 text-sm text-slate-600">{OPEN_HINT.find((h) => h.match(d.contentType))?.text}</p>
+      {/* A plain link: the browser downloads it because the server answers with Content-Disposition: attachment. */}
+      <a
+        href={d.url}
+        rel="noopener noreferrer"
+        className="mt-3 inline-flex min-h-12 items-center justify-center rounded-lg bg-indigo-700 px-5 font-semibold text-white"
+      >
+        Download {d.label}
+      </a>
+    </li>
+  );
+}
+
 function Downloads({ downloads, expires }: { downloads: DownloadLink[]; expires?: string }) {
+  const groups = EDITIONS.map((e) => ({ ...e, items: downloads.filter((d) => e.match(d.slug)) }));
+  const grouped = groups.every((g) => g.items.length > 0);
   return (
     <section aria-label="Your files" className="space-y-3">
-      <ul className="space-y-3">
-        {downloads.map((d) => (
-          <li key={d.slug} className="rounded-lg border border-slate-200 p-4">
-            <p className="font-semibold">{d.label}</p>
-            <p className="text-sm text-slate-500">{d.fileName}</p>
-            <p className="mt-1 text-sm text-slate-600">{OPEN_HINT.find((h) => h.match(d.contentType))?.text}</p>
-            {/* A plain link: the browser downloads it because the server answers with Content-Disposition: attachment. */}
-            <a
-              href={d.url}
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex min-h-12 items-center justify-center rounded-lg bg-indigo-700 px-5 font-semibold text-white"
-            >
-              Download {d.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {grouped ? (
+        groups.map((g) => (
+          <div key={g.id} className="space-y-3" role="group" aria-label={g.heading}>
+            <h2 className="border-b-2 border-slate-200 pb-1 text-lg font-bold text-indigo-900">
+              {g.heading} <span className="text-sm font-semibold text-slate-500">· {g.items.length} files</span>
+            </h2>
+            <ul className="space-y-3">
+              {g.items.map((d) => (
+                <DownloadItem key={d.slug} d={d} />
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <ul className="space-y-3">
+          {downloads.map((d) => (
+            <DownloadItem key={d.slug} d={d} />
+          ))}
+        </ul>
+      )}
       {expires && (
         <p className="text-sm text-slate-600">
           These links are personal to your order and work until {new Date(expires).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Please do not share them.

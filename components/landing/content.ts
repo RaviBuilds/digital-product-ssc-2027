@@ -1,4 +1,4 @@
-/** Verified product facts for the SSC 2027 Marathi Study Planner v1.1. Presentation-only; price and status come from the API. */
+/** Verified product facts for the SSC 2027 Study Planner v1.3 (Marathi Medium + Semi-English Medium bundle). Presentation-only; price and status come from the API. */
 
 export type PathId = "A" | "B" | "C" | "custom";
 export type PaceId = "light" | "balanced" | "intensive";
@@ -183,7 +183,15 @@ export const FAQ_ORDER: readonly FaqItem[] = [
     mr: {
       question: "प्लॅनर मला कसा मिळेल?",
       answer:
-        "पेमेंट पक्के झाल्यावर तुम्ही सर्व फाइल्स कन्फर्मेशन पानावरून डाउनलोड करू शकता. त्या तुम्ही व्हेरिफाय केलेल्या ईमेलवरही येतात; फाइल्स बसल्या तर अटॅच होतात, नाहीतर सुरक्षित लिंक म्हणून.",
+        "पेमेंट पक्के झाल्यावर तुम्ही सर्व 6 फाइल्स (मराठी माध्यमाच्या 3 आणि Semi-English माध्यमाच्या 3) कन्फर्मेशन पानावरून डाउनलोड करू शकता. त्या तुम्ही व्हेरिफाय केलेल्या ईमेलवरही येतात; फाइल्स बसल्या तर अटॅच होतात, नाहीतर सुरक्षित लिंक म्हणून.",
+    },
+  },
+  {
+    question: "What is the Semi-English edition?",
+    mr: {
+      question: "Semi-English आवृत्ती म्हणजे काय?",
+      answer:
+        "ही त्याच प्लॅनरची आवृत्ती आहे, जे विद्यार्थी गणित आणि विज्ञान इंग्रजीतून शिकतात त्यांच्यासाठी. परीक्षेच्या तारखा, 52 A4 पाने, 16 प्रिंट करायची छापा पाने आणि 134 फोन स्क्रीन दोन्ही आवृत्त्यांत सारख्याच आहेत. गणित व विज्ञानाची नावे इंग्रजीत आहेत आणि पालकांसाठी मराठी अर्थ पाने 3, 5 आणि 43 वर दिले आहेत. एकाच ₹99 च्या खरेदीत दोन्ही आवृत्त्या मिळतात, म्हणजे एकूण 6 फाइल्स.",
     },
   },
   {

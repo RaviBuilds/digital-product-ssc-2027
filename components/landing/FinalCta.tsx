@@ -20,7 +20,7 @@ export function FinalCta() {
   ];
   const steps = [
     t("Verify your email and pay", "ईमेल व्हेरिफाय करा, पैसे भरा"),
-    t("Download all 3 files", "तिन्ही फाइल्स डाउनलोड करा"),
+    t("Download all 6 files: Marathi + Semi-English", "सहाही फाइल्स डाउनलोड करा: मराठी + Semi-English"),
     t("Pick the path (Page 5), print 16–17 pages, start", "मार्ग निवडा (पान 5), 16–17 पाने प्रिंट करा, सुरू करा"),
   ];
 

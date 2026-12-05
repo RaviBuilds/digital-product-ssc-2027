@@ -117,6 +117,28 @@ const OPEN_HELP: { match: (contentType: string) => boolean; text: string }[] = [
   },
 ];
 
+/**
+ * Bundle editions. A file whose asset slug ends in "-semi" belongs to the Semi-English edition; every other file is Marathi Medium.
+ * Releases up to v1.2 have no "-semi" files, so they render as one flat list exactly as before.
+ */
+export const EDITION_HEADINGS = {
+  mr: "मराठी माध्यम (Marathi Medium)",
+  semi: "Semi-English (Maths & Science in English)",
+} as const;
+export type Edition = keyof typeof EDITION_HEADINGS;
+export const editionOf = (slug: string): Edition => (/-semi$/.test(slug) ? "semi" : "mr");
+
+/** Splits assets into the two edition sections, keeping catalogue order. Returns null when the bundle is single-edition. */
+export function groupByEdition<T extends { slug: string }>(assets: readonly T[]): { edition: Edition; heading: string; items: T[] }[] | null {
+  const mr = assets.filter((a) => editionOf(a.slug) === "mr");
+  const semi = assets.filter((a) => editionOf(a.slug) === "semi");
+  if (mr.length === 0 || semi.length === 0) return null;
+  return [
+    { edition: "mr", heading: EDITION_HEADINGS.mr, items: mr },
+    { edition: "semi", heading: EDITION_HEADINGS.semi, items: semi },
+  ];
+}
+
 export interface EmailAsset {
   slug: string;
   label: string;
@@ -162,6 +184,22 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
   const linksNote = `हे links फक्त तुमच्या ऑर्डरसाठी आहेत. ते ${expires} पर्यंत चालतील आणि प्रत्येक फाइल जास्तीत जास्त ${i.maxDownloads} वेळा download करता येईल. कृपया हे links इतरांना देऊ नका.`;
   const supportNote = (s: string) => `मदत हवी असल्यास ${s} वर लिहा आणि तुमचा Order Reference ${i.orderReference} सोबत द्या.`;
 
+  const groups = groupByEdition(i.assets);
+  const textLine = (a: EmailAsset) => [`- ${a.label} (${a.fileName}) - ${a.attached ? attachedNote : linkNote}`, `  ${a.url}`];
+  const assetCard = (a: EmailAsset) => `<div style="margin:0 0 12px;padding:12px;border:1px solid #e5e7eb;border-radius:8px;">
+          <div style="font-weight:600;">${esc(a.label)}</div>
+          <div style="font-size:13px;color:#6b7280;">${esc(a.fileName)} &middot; ${a.attached ? attachedNote : linkNote}</div>
+          <div style="margin-top:8px;"><a href="${esc(a.url)}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px;">Download ${esc(a.label)}</a></div>
+        </div>`;
+  const assetsHtml = groups
+    ? groups
+        .map(
+          (g) => `<p style="margin:16px 0 8px;font-weight:700;color:#4338ca;border-bottom:2px solid #e5e7eb;padding-bottom:4px;">${esc(g.heading)} &middot; ${g.items.length} फाइल्स</p>
+        ${g.items.map(assetCard).join("\n        ")}`,
+        )
+        .join("\n        ")
+    : i.assets.map(assetCard).join("\n        ");
+
   const text = [
     "PHIXL",
     "",
@@ -174,7 +212,9 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
     ...(purchased ? [`Purchase Date: ${purchased}`] : []),
     "",
     "तुमच्या फाइल्स (Download Links):",
-    ...i.assets.flatMap((a) => [`- ${a.label} (${a.fileName}) - ${a.attached ? attachedNote : linkNote}`, `  ${a.url}`]),
+    ...(groups
+      ? groups.flatMap((g) => ["", `${g.heading} - ${g.items.length} फाइल्स`, ...g.items.flatMap(textLine)])
+      : i.assets.flatMap(textLine)),
     ...(anyNotAttached ? ["", sizeNote] : []),
     "",
     ...(help.length > 0 ? ["फाइल्स कशा उघडाव्यात:", ...help.map((h) => `- ${h}`), ""] : []),
@@ -206,15 +246,7 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
           ["Purchase Date", purchased],
         ])}</table>
         <p style="margin:0 0 8px;font-weight:700;">तुमच्या फाइल्स (Download Links)</p>
-        ${i.assets
-          .map(
-            (a) => `<div style="margin:0 0 12px;padding:12px;border:1px solid #e5e7eb;border-radius:8px;">
-          <div style="font-weight:600;">${esc(a.label)}</div>
-          <div style="font-size:13px;color:#6b7280;">${esc(a.fileName)} &middot; ${a.attached ? attachedNote : linkNote}</div>
-          <div style="margin-top:8px;"><a href="${esc(a.url)}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px;">Download ${esc(a.label)}</a></div>
-        </div>`,
-          )
-          .join("\n        ")}
+        ${assetsHtml}
         ${anyNotAttached ? `<p style="margin:0 0 12px;font-size:14px;color:#6b7280;">${esc(sizeNote)}</p>` : ""}
         ${help.length > 0 ? `<p style="margin:16px 0 4px;font-weight:700;">फाइल्स कशा उघडाव्यात</p>${help.map((h) => `<p style="margin:0 0 8px;font-size:14px;">${esc(h)}</p>`).join("")}` : ""}
         <p style="margin:16px 0 8px;font-size:14px;color:#6b7280;">${esc(linksNote)}</p>

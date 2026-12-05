@@ -1,5 +1,6 @@
 import { PRODUCT } from "@/lib/config";
 import { ogImageAbsoluteUrl } from "./ogImage";
+import { COVER_IMAGE, DESKTOP_IMAGE } from "./images";
 import { SITE_URL, absoluteUrl, type RouteDef } from "./routes";
 
 /** schema.org node builders. Combine them with `graph()` and render with <JsonLd />. */
@@ -35,9 +36,9 @@ export function productNode(description: string): JsonNode {
   return {
     "@type": "Product",
     "@id": `${SITE_URL}/#product`,
-    name: "SSC 2027 Marathi Study Planner (दहावी 2027 अभ्यास प्लॅनर)",
+    name: "SSC 2027 Marathi + Semi-English Study Planner (दहावी 2027 अभ्यास प्लॅनर, मराठी + Semi-English)",
     description,
-    image: [ogImageAbsoluteUrl(SITE_URL), `${SITE_URL}/media/planner-cover.webp`],
+    image: [ogImageAbsoluteUrl(SITE_URL), `${SITE_URL}${COVER_IMAGE.src}`, `${SITE_URL}${DESKTOP_IMAGE.src}`],
     sku: PRODUCT.slug,
     brand: { "@type": "Brand", name: "PHIXL" },
     offers: {

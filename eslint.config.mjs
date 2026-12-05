@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
     "workers/**/.wrangler/**",
     "build/**",
     "next-env.d.ts",
+    // Local reference workspace and marketing exports are not part of the storefront.
+    "Digital Products/**",
+    "marketing-assets/**",
   ]),
 ]);
 

@@ -10,6 +10,10 @@
 !.yarn/releases
 !.yarn/versions
 
+# Local reference workspace & ad exports (never commit or deploy)
+Digital Products/
+PHIXL-SSC-Store---INR-Campaigns-*.csv
+
 # testing
 /coverage
 
@@ -58,3 +62,6 @@ next-env.d.ts
 
 # Original, full-size marketing media. Web copies live in public/media.
 /media-source/
+
+# Local ad creatives (not deployed with the site)
+/marketing-assets/

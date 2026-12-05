@@ -2,7 +2,7 @@ import Link from "next/link";
 import { GuideCta } from "@/components/seo/GuideCta";
 import { ExamTable } from "@/components/seo/ExamTable";
 import { GuidePage } from "@/components/seo/GuidePage";
-import { H2, H3, OL, P, TD, TH, TableWrap, UL } from "@/components/seo/prose";
+import { Callout, H2, H3, OL, P, TD, TH, TableWrap, UL } from "@/components/seo/prose";
 import { SampleSchedule } from "@/components/seo/SampleSchedule";
 import { PACES, PHASES } from "@/components/landing/content";
 import { WeeklyCard } from "@/components/landing/Previews";
@@ -130,6 +130,11 @@ export default function Page() {
       <div className="mt-4">
         <WeeklyCard />
       </div>
+
+      <Callout title="गणित आणि विज्ञान इंग्रजीतून शिकता? Semi-English आवृत्ती समाविष्ट">
+        Semi-English विद्यार्थ्यांसाठी तारखा आणि 52 पानांचा आराखडा तोच आहे. फक्त गणित व विज्ञानाची नावे इंग्रजीत आहेत आणि पालकांसाठी मराठी अर्थ पाने 3, 5 आणि 43 वर दिले आहेत.
+        एकाच ₹99 च्या खरेदीत मराठी माध्यम आणि Semi-English माध्यम, दोन्ही आवृत्त्या मिळतात.
+      </Callout>
 
       <H2>पालकांनी काय करावे?</H2>
       <OL>

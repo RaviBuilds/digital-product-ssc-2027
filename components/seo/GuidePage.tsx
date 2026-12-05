@@ -12,7 +12,7 @@ import { StickyGuideCta } from "./StickyGuideCta";
 const BOTTOM = {
   en: {
     heading: "Every study day up to 15 March, already planned",
-    body: "52-page SSC 2027 Marathi medium planner. Print only 16 pages. A4 PDF, phone PDF and searchable HTML.",
+    body: "52-page SSC 2027 planner in two editions, Marathi Medium and Semi-English Medium, both included. Print only 16 pages. A4 PDF, phone PDF and searchable HTML for each.",
     button: "Get the planner",
     secondary: "See what is inside first",
     disclaimer:
@@ -20,7 +20,7 @@ const BOTTOM = {
   },
   mr: {
     heading: "15 मार्चपर्यंतचा प्रत्येक अभ्यासाचा दिवस, आधीच ठरलेला",
-    body: "दहावी 2027 मराठी माध्यम प्लॅनर, 52 पाने, त्यातली फक्त 16 पाने प्रिंट करायची. A4 PDF, फोन PDF आणि शोधता येणारी HTML फाइल.",
+    body: "दहावी 2027 प्लॅनर, 52 पाने, त्यातली फक्त 16 पाने प्रिंट करायची. मराठी माध्यम आणि Semi-English माध्यम, दोन्ही आवृत्त्यांत A4 PDF, फोन PDF आणि शोधता येणारी HTML फाइल.",
     button: "प्लॅनर घ्या",
     secondary: "आधी आतले पाहा",
     disclaimer:

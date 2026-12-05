@@ -6,12 +6,14 @@ import { useT } from "./i18n";
 import { PriceBlock } from "./Price";
 import { useLivePrice } from "./ProductContext";
 import { Container, Tick } from "./ui";
+import { COVER_IMAGE, IMAGE_ALT } from "@/lib/seo/images";
 
 export function Hero() {
   const t = useT();
   const price = useLivePrice();
 
   const facts = [
+    t("Both editions included: 6 files", "दोन्ही आवृत्त्या समाविष्ट: 6 फाइल्स"),
     t("Print only 16 pages", "फक्त 16 पाने प्रिंट"),
     t("45-minute sessions", "रोज 45 मिनिटांची सत्रे"),
     t("Start any day", "आजपासून सुरू करा"),
@@ -26,7 +28,7 @@ export function Hero() {
             <span className="rounded-[4px] bg-ink-900 px-1.5 pb-[3px] pt-[5px] font-display text-[0.75rem] leading-none tracking-wide text-cream">
               SSC 2027
             </span>
-            <span>{t("Maharashtra Board · Marathi medium", "महाराष्ट्र बोर्ड · मराठी माध्यम")}</span>
+            <span>{t("Maharashtra Board · Marathi medium + Semi-English medium", "महाराष्ट्र बोर्ड · मराठी माध्यम + Semi-English माध्यम")}</span>
           </p>
           <p className="mt-6 font-hand text-[1.3rem] leading-normal text-ink/60 sm:text-2xl">
             <span className="pen-strike">{t("What should I study today?", "आज काय अभ्यास करायचा?")}</span>
@@ -43,8 +45,8 @@ export function Hero() {
           </h1>
           <p className="mt-4 max-w-xl text-[1.0625rem] leading-relaxed text-ink sm:mt-5 sm:text-xl">
             {t(
-              "A day-by-day SSC 2027 planner, set to the Board's 2027 timetable. Print 16 pages and every day up to the last paper is mapped out.",
-              "दहावी 2027 साठी दिवसावार अभ्यास प्लॅनर, बोर्डाच्या 2027 वेळापत्रकानुसार. फक्त 16 पाने प्रिंट करा, शेवटच्या पेपरपर्यंत रोजचे काम ठरलेले.",
+              "A day-by-day SSC 2027 planner, set to the Board's 2027 timetable. One ₹99 purchase includes both editions: Marathi Medium and Semi-English Medium (Maths and Science in English). Print 16 pages and every day up to the last paper is mapped out.",
+              "दहावी 2027 साठी दिवसावार अभ्यास प्लॅनर, बोर्डाच्या 2027 वेळापत्रकानुसार. एकाच ₹99 मध्ये दोन्ही आवृत्त्या: मराठी माध्यम आणि Semi-English माध्यम (गणित व विज्ञान इंग्रजीत). फक्त 16 पाने प्रिंट करा, शेवटच्या पेपरपर्यंत रोजचे काम ठरलेले.",
             )}
           </p>
         </div>
@@ -55,11 +57,13 @@ export function Hero() {
             <HeroVideo />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/media/planner-cover.webp"
-              alt=""
-              width={900}
-              height={1086}
+              src={COVER_IMAGE.src}
+              alt={IMAGE_ALT.cover}
+              width={COVER_IMAGE.width}
+              height={COVER_IMAGE.height}
               decoding="async"
+              loading="lazy"
+              fetchPriority="low"
               className="pointer-events-none absolute -left-24 bottom-20 hidden w-40 -rotate-[7deg] rounded-[3px] shadow-photo ring-1 ring-ink-900/10 lg:block xl:-left-28 xl:w-44"
             />
             <p aria-hidden className="absolute -left-44 top-16 hidden w-40 -rotate-[5deg] font-hand text-lg leading-snug text-ink-900/70 xl:block">

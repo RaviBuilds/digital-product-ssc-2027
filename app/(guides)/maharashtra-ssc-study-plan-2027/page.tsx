@@ -134,6 +134,11 @@ export default function Page() {
         <WeeklyCard />
       </div>
 
+      <Callout title="Studying Maths and Science in English? Semi-English edition included">
+        Semi-English students get the same dates and the same 52-page plan with English labels for Maths and Science, plus Marathi notes for parents on pages 3, 5 and 43.
+        Both editions come in the one ₹99 purchase.
+      </Callout>
+
       <H2>Starting late? December, January or February</H2>
       <P>
         It is not too late. Start on any day, finish the setup in two days, and go straight to the current week. You do not need to make up the weeks you missed. The plan keeps

@@ -13,6 +13,9 @@ export const STORAGE_FILES: Readonly<Record<string, Readonly<Record<string, stri
     a4: "planner-a4.pdf",
     phone: "planner-phone.pdf",
     html: "planner-searchable.html",
+    "a4-semi": "planner-semi-a4.pdf",
+    "phone-semi": "planner-semi-phone.pdf",
+    "html-semi": "planner-semi-searchable.html",
   },
 };
 
