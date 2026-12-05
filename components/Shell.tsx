@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { PRODUCT } from "@/lib/config";
 import { GUIDE_ROUTES } from "@/lib/seo/routes";
+import { RecoveryHelpLink } from "@/components/RecoveryHelpLink";
 
 export function SiteFooter() {
   return (
@@ -40,6 +41,7 @@ export function SiteFooter() {
             Support: {PRODUCT.email.supportEmail}
           </a>
         </nav>
+        <RecoveryHelpLink />
       </div>
     </footer>
   );

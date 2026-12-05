@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeIndianMobile } from "./phone";
 
 const productSlug = z
   .string()
@@ -16,14 +17,36 @@ export const verifyOtpSchema = z.strictObject({
   otp: z.string().trim().regex(/^\d{6}$/, "must be six digits"),
 });
 
+/** Required. Normalised to `+91XXXXXXXXXX`; anything that is not a valid Indian mobile number is rejected. */
+const phone = z
+  .string()
+  .max(32)
+  .transform((v, ctx) => {
+    const n = normalizeIndianMobile(v);
+    if (!n) {
+      ctx.addIssue({ code: "custom", message: "invalid Indian mobile number" });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+/** Optional. Empty or missing means "no email"; otherwise trimmed, lower-cased and validated. Always yields a string ("" when absent). */
+const optionalEmail = z
+  .union([z.literal(""), z.null(), z.undefined(), z.string()])
+  .transform((v) => (v ?? "").trim().toLowerCase())
+  .pipe(z.union([z.literal(""), z.string().max(254).pipe(z.email())]));
+
 /**
  * Strict: any extra key (for example an `amount`) is rejected. The browser cannot supply a price.
  * `acceptedTerms` is a boolean here so the handler can answer "terms_not_accepted" specifically.
+ * There is no pre-payment email verification: `phone` is required, `email` is optional. `emailVerificationToken` is still ACCEPTED
+ * (and ignored) so a storefront tab that was open before this release does not get a 400.
  */
 export const createOrderSchema = z.strictObject({
   productSlug,
-  email,
-  emailVerificationToken: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/, "invalid token"),
+  phone,
+  email: optionalEmail.optional().transform((v) => v ?? ""),
+  emailVerificationToken: z.string().max(128).optional(),
   acceptedTerms: z.boolean(),
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "invalid key"),
 });

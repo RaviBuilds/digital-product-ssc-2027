@@ -53,17 +53,20 @@ export function trackInitiateCheckout(pricePaise: number): void {
   trackPixel("InitiateCheckout", { ...PRODUCT_FIELDS, value: pricePaise / 100 });
 }
 
-const purchaseKey = (orderReference: string) => `phixl:pixel-purchase:${orderReference}`;
+/** Per-order "already sent" flag in localStorage. The older key is still honoured so a Purchase sent before this change is not repeated. */
+const purchaseKey = (orderReference: string) => `phixl_pixel_purchase_fired_${orderReference}`;
+const legacyPurchaseKey = (orderReference: string) => `phixl:pixel-purchase:${orderReference}`;
 const sentThisPage = new Set<string>();
 
 /**
- * Purchase, at most once per order in this browser: a reload or a second visit to the order page does not count again.
+ * Purchase, at most once per order in this browser: a reload or reopening the saved link days later does not count again.
+ * The caller must also only call this for a purchase completed in this tab (see OrderSession.fresh); a revisit never counts.
  * `eventID` is the order reference, so Meta can also deduplicate against a future server-side event for the same order.
  */
 export function trackPurchaseOnce(orderReference: string, amountPaise: number): void {
   if (!META_PIXEL_ID || sentThisPage.has(orderReference)) return;
   try {
-    if (window.localStorage.getItem(purchaseKey(orderReference))) return;
+    if (window.localStorage.getItem(purchaseKey(orderReference)) || window.localStorage.getItem(legacyPurchaseKey(orderReference))) return;
   } catch {
     // Storage blocked: the in-page guard still prevents repeats during this visit.
   }

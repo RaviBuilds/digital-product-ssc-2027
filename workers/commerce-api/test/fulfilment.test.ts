@@ -666,15 +666,19 @@ describe("GET /v1/orders/:reference/status", () => {
     expect((await h.req(body.downloads[2].url.slice(API.length))).status).toBe(200);
   });
 
-  it("never exposes the customer email, internal ids, secrets, R2 keys or provider payloads", async () => {
+  it("never exposes internal ids, secrets, R2 keys or provider payloads (the buyer's own email and phone are returned to a token holder only)", async () => {
     const h = await harness();
     await paidAndFulfilled(h);
     const res = await h.status(REF, await statusToken(h));
     const text = await res.text();
-    for (const forbidden of [BUYER_EMAIL, "ord_", "prod_", "rel_", "asset_", "pay_", "order_U4", "products/", "rzp_", TOKEN_SECRET, "razorpay_secret", "msg_", "job_", "provider", "signature"]) {
+    for (const forbidden of ["ord_", "prod_", "rel_", "asset_", "pay_", "order_U4", "products/", "rzp_", TOKEN_SECRET, "razorpay_secret", "msg_", "job_", "provider", "signature"]) {
       expect(text).not.toContain(forbidden);
     }
+    expect(JSON.parse(text)).toMatchObject({ customerEmail: BUYER_EMAIL, amountPaise: 9900, currency: "INR", release: "v1.1" });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+    // A wrong token learns nothing about the order, not even that the email exists.
+    const wrong = await (await h.status(REF, "0".repeat(64))).text();
+    expect(wrong).not.toContain(BUYER_EMAIL);
   });
 
   it("polling many times never creates a second email or token, and the first poll can start the outbox without waiting for the scheduler", async () => {

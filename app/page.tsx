@@ -16,6 +16,7 @@ import { Faq } from "@/components/landing/Faq";
 import { FinalCta } from "@/components/landing/FinalCta";
 import { StickyBuyBar } from "@/components/landing/StickyBuyBar";
 import { LangSync } from "@/components/landing/LangSync";
+import { PaidOrderBanner } from "@/components/PaidOrderBanner";
 import { FreeGuides } from "@/components/landing/FreeGuides";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -34,6 +35,7 @@ export default function Home() {
       <JsonLd data={graph(productNode(getRoute("/").description))} />
       <HomeFrame fontClass={homeFontVariables}>
         <LangSync />
+        <PaidOrderBanner />
         <Navbar />
         <div className="flex flex-1 flex-col pb-20 md:pb-0">
           <Shell header={false}>

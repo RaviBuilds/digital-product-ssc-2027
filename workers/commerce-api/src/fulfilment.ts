@@ -18,10 +18,14 @@
  *   5. re-check eligibility again immediately before sending (narrows the refund race), then send with an idempotency key.
  *   6. mark the job sent. A temporary error schedules a retry with exponential backoff; the order is never touched.
  *
+ * An order placed WITHOUT an email (phone-only checkout, customer_email = "") has nothing to send: after the token step the job is marked
+ * sent with attachment_mode 'skipped_no_email' and no provider call is made. Downloads work from the success page / recovery link.
+ *
  * A 'refund_confirmation' job (one per Razorpay refund, enqueued by the refund.processed handler) skips steps 1-5: the order is
  * refunded by definition, so there is nothing to check, no token and no attachment. It reads the refund row and sends the
  * bilingual refund email with the idempotency key 'refund_confirmation:<refund id>:<epoch>'.
  */
+import { signRecoveryToken } from "./recoveryToken";
 import { buildConfirmationEmail, bytesToBase64, parseProductEmailConfig, planAttachments } from "./confirmationEmail";
 import { buildRefundEmail } from "./refundEmail";
 import { buildDownloadUrl, ensureActiveToken, TokenError } from "./downloadTokens";
@@ -191,10 +195,17 @@ interface RefundJobRow {
   amount_paise: number;
   currency: string;
   order_reference: string;
-  customer_email: string;
+  customer_email: string | null;
   order_status: string;
   product_name: string;
   config_json: string;
+}
+
+/** Marks a job done without calling the email provider, for an order that has no email address. */
+async function skipNoEmail(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutcome> {
+  await ctx.db.prepare(MARK_JOB_SENT).bind(job.id, null, "skipped_no_email", ctx.now().toISOString()).run();
+  console.log(`[fulfilment] job=${job.id} type=${job.job_type} attempt=${job.attempts} outcome=sent mode=skipped_no_email`);
+  return "sent";
 }
 
 async function runRefundJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutcome> {
@@ -210,6 +221,8 @@ async function runRefundJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<Jo
         .first<RefundJobRow>()
     : null;
   if (!row) return settle(ctx, job, "failed", "refund_missing");
+  // No email on the order: nothing to send. Succeed quietly.
+  if (!row.customer_email?.trim()) return skipNoEmail(ctx, job);
 
   const cfg = parseProductEmailConfig(row.config_json, row.product_name);
   const message = buildRefundEmail({
@@ -283,6 +296,9 @@ async function runJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutco
   }
   if (token.expiresAt <= ctx.now().toISOString()) return settle(ctx, job, "failed", "token_expired");
 
+  // 3b. A phone-only order has no email address. Downloads exist (step 3); there is simply nothing to send.
+  if (!first.order.customerEmail?.trim()) return skipNoEmail(ctx, job);
+
   // 4. Email content. Attach the longest priority prefix that fits; link everything.
   const plan = planAttachments(
     first.assets.map((a) => ({ slug: a.slug, sizeBytes: sizes.get(a.slug) ?? 0 })),
@@ -295,6 +311,11 @@ async function runJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutco
     attachments.push({ filename: asset.fileName, contentBase64: bytesToBase64(new Uint8Array(await obj.arrayBuffer())) });
   }
   const cfg = parseProductEmailConfig(first.order.productConfigJson, first.order.productName);
+  // The permanent recovery link (valid to 2027-03-31) on the product's own storefront domain.
+  const domain = await db.prepare("SELECT domain FROM products WHERE id = ?").bind(first.order.productId).first<{ domain: string }>();
+  const recoveryUrl = domain?.domain
+    ? `https://${domain.domain}/success/?order=${encodeURIComponent(first.order.reference)}&token=${await signRecoveryToken(ctx.tokenSecret, first.order.reference, first.order.productSlug)}`
+    : undefined;
   const message = buildConfirmationEmail({
     productName: first.order.productName,
     orderReference: first.order.reference,
@@ -312,6 +333,7 @@ async function runJob(ctx: FulfilmentContext, job: ClaimedJob): Promise<JobOutco
     linksExpireAt: token.expiresAt,
     maxDownloads: token.maxDownloads,
     config: cfg,
+    recoveryUrl,
   });
 
   // 5. Last look before the point of no return.

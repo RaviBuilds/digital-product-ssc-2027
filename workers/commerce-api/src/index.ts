@@ -2,7 +2,8 @@
  * PHIXL commerce API (Cloudflare Worker) - Phase 1.5: product reads come from D1.
  *
  * Implemented: GET /v1/products/:slug, POST /v1/email/send-otp, POST /v1/email/verify-otp (Phase 2A),
- * Phase 2B: POST /v1/orders (Razorpay Test Mode order creation) and POST /v1/payments/callback (records the browser callback as UNVERIFIED).
+ * Checkout is phone-required, email-optional, with NO pre-payment email OTP (the OTP routes remain for compatibility).
+ * Phase 2B: POST /v1/orders (Razorpay order creation) and POST /v1/payments/callback (records the browser callback as UNVERIFIED).
  * Phase 2C: POST /v1/payments/verify (checkout signature + Razorpay API confirmation), POST /v1/webhooks/razorpay
  * (raw-body HMAC, event dedupe) and a scheduled reconciliation of pending orders (no public HTTP route).
  * CORS for registered product domains, consistent errors.
@@ -16,6 +17,7 @@ import { getOrderStatus } from "./orderStatus";
 import { hashIp, sendOtp, verifyOtp, type OtpContext, type ProductRef } from "./otp";
 import { findProductBySlug, listActiveProductDomains } from "./products";
 import { createOrder, hashIpFor, recordPaymentCallback, type Failure, type OrderContext } from "./orders";
+import { signRecoveryToken } from "./recoveryToken";
 import { verifyPayment, type PaymentContext } from "./payments";
 import { createRazorpayClient, resolveRazorpayCredentials, type RazorpayClient } from "./razorpay";
 import { reconcilePendingOrders } from "./reconcile";
@@ -305,8 +307,8 @@ async function handleCreateOrder(request: Request, env: Env, deps: Deps, cors: R
   try {
     const r = await createOrder(ctx, {
       product: record.product,
+      phone: data.phone,
       email: data.email,
-      verificationToken: data.emailVerificationToken,
       idempotencyKey: data.idempotencyKey,
       origin,
       ipHash: pre.ipHash,
@@ -345,8 +347,16 @@ async function handleVerifyPayment(request: Request, env: Env, deps: Deps, cors:
   try {
     const r = await verifyPayment(ctx, { ...pre.data, ipHash: pre.ipHash });
     if (!r.ok) return failureResponse(r, cors);
-    if (r.result.status === "paid") nudgeOutbox(execCtx, env, deps, new URL(request.url).origin);
-    return new Response(JSON.stringify(r.result), { status: r.httpStatus, headers: { "Content-Type": "application/json", ...cors } });
+    let result = r.result;
+    if (result.status === "paid") {
+      nudgeOutbox(execCtx, env, deps, new URL(request.url).origin);
+      // Hand the buyer the long-lived recovery token so checkout can redirect to /success/?order=<reference>&token=<orderToken>.
+      const row = env.DOWNLOAD_TOKEN_SECRET
+        ? await env.DB.prepare("SELECT product_slug FROM orders WHERE order_reference = ?").bind(result.orderReference).first<{ product_slug: string }>()
+        : null;
+      if (row) result = { ...result, orderToken: await signRecoveryToken(env.DOWNLOAD_TOKEN_SECRET, result.orderReference, row.product_slug) };
+    }
+    return new Response(JSON.stringify(result), { status: r.httpStatus, headers: { "Content-Type": "application/json", ...cors } });
   } catch (err) {
     console.error(`[payments] verify unexpected ${(err as Error)?.name ?? "error"}`);
     return errorResponse(500, "internal_error", "Something went wrong. Please try again.", cors);
@@ -433,7 +443,8 @@ async function handleOrderStatus(
   const ip = clientIp(request, env);
   if (!ip) return errorResponse(400, "client_ip_unavailable", "Request could not be verified.", cors);
   const origin = new URL(request.url).origin;
-  const bearer = /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
+  // A 64-hex status token, or a recovery token `v1.<expiry>.<64 hex>`.
+  const bearer = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
 
   try {
     const r = await getOrderStatus(
@@ -444,6 +455,8 @@ async function handleOrderStatus(
         now: (deps.now ?? (() => new Date()))(),
         ipHash: await hashIpFor(env.OTP_HASH_SECRET, ip),
         apiBaseUrl: publicBase(env, origin),
+        downloadTtlHours: fulfilmentConfigFromEnv(env).ttlHours,
+        maxDownloads: fulfilmentConfigFromEnv(env).maxDownloads,
       },
       orderReference,
       bearer,

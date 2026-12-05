@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createWorker, type Env } from "../src/index";
-import type { EmailProvider, OtpEmail } from "../src/email";
 import { POLICY_VERSION } from "../src/orders";
+import { normalizeIndianMobile } from "../src/phone";
 import { RazorpayError, assertTestMode, createRazorpayClient, type RazorpayClient, type RazorpayOrder } from "../src/razorpay";
 import { createTestDb, seedSscProduct } from "./helpers/sqliteD1";
 
@@ -13,6 +13,8 @@ const KEY_ID = "rzp_test_UnitTestKey123";
 const KEY_SECRET = "razorpay_secret_for_unit_tests_only";
 const ORIGIN = "http://localhost:3000";
 const EMAIL = "buyer@example.com";
+const PHONE = "9876543210";
+const PHONE_E164 = "+919876543210";
 const KEY = "idem-key-0123456789abcdef";
 
 type RzMode = "ok" | "api_error" | "timeout_before_create" | "timeout_after_create" | "wrong_amount";
@@ -55,16 +57,9 @@ function fakeRazorpay() {
 function setup(opts: { productActive?: number; environment?: string; mode?: string; keyId?: string; release?: "published" | "draft" | "none" } = {}) {
   const t = createTestDb();
   seedSscProduct(t.sqlite, { active: opts.productActive, release: opts.release });
-  const sent: OtpEmail[] = [];
   const clock = { now: Date.parse("2030-01-01T10:00:00.000Z") };
-  const provider: EmailProvider = {
-    async sendOtp(email) {
-      sent.push(email);
-      return { messageId: `msg_${sent.length}` };
-    },
-  };
   const rz = fakeRazorpay();
-  const worker = createWorker({ emailProvider: provider, now: () => new Date(clock.now), razorpay: rz.client });
+  const worker = createWorker({ now: () => new Date(clock.now), razorpay: rz.client });
   const env = {
     ENVIRONMENT: opts.environment ?? "development",
     DB: t.db,
@@ -86,20 +81,9 @@ function setup(opts: { productActive?: number; environment?: string; mode?: stri
       env,
     );
 
-  /** Real OTP flow against the real handlers, so the verification token is genuine. */
-  async function verifiedToken(email = EMAIL, slug = "ssc-2027"): Promise<string> {
-    expect((await post("/v1/email/send-otp", { productSlug: slug, email })).status).toBe(200);
-    const res = await post("/v1/email/verify-otp", { productSlug: slug, email, otp: sent[sent.length - 1].otp });
-    expect(res.status).toBe(200);
-    return ((await res.json()) as { verificationToken: string }).verificationToken;
-  }
-
-  const order = (token: string, over: Record<string, unknown> = {}, ip?: string) =>
-    post(
-      "/v1/orders",
-      { productSlug: "ssc-2027", email: EMAIL, emailVerificationToken: token, acceptedTerms: true, idempotencyKey: KEY, ...over },
-      ip,
-    );
+  /** Phone-first checkout: a phone is required, the email is optional, and there is no OTP step. */
+  const order = (over: Record<string, unknown> = {}, ip?: string) =>
+    post("/v1/orders", { productSlug: "ssc-2027", phone: PHONE, email: EMAIL, acceptedTerms: true, idempotencyKey: KEY, ...over }, ip);
   const callback = (over: Record<string, unknown> = {}, ip?: string) =>
     post(
       "/v1/payments/callback",
@@ -113,16 +97,29 @@ function setup(opts: { productActive?: number; environment?: string; mode?: stri
       ip,
     );
   const rows = (sql: string, ...p: unknown[]) => t.sqlite.prepare(sql).all(...(p as never[])) as Record<string, unknown>[];
-  return { ...t, rz, post, order, callback, verifiedToken, clock, sent, rows, env, worker };
+  return { ...t, rz, post, order, callback, clock, rows, env, worker };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("normalizeIndianMobile", () => {
+  it("accepts the ways people type a number and stores +91XXXXXXXXXX", () => {
+    for (const raw of ["9876543210", " 98765 43210 ", "98765-43210", "+91 98765 43210", "+919876543210", "919876543210", "09876543210", "(98765) 43210", "98765.43210"]) {
+      expect(normalizeIndianMobile(raw), raw).toBe(PHONE_E164);
+    }
+  });
+
+  it("rejects anything that is not a 10-digit Indian mobile", () => {
+    for (const raw of ["", "12345", "5876543210", "0123456789", "98765432101", "987654321", "+14155550123", "+449876543210", "abcdefghij", "98765 4321a", "9876543210; DROP", "91 91 9876543210"]) {
+      expect(normalizeIndianMobile(raw), raw).toBeNull();
+    }
+  });
+});
+
 describe("POST /v1/orders: success path", () => {
   it("creates a Razorpay order with the D1 price in integer paise and returns public checkout data only", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const res = await s.order(token);
+    const res = await s.order();
     expect(res.status).toBe(200);
     const text = await res.text();
     const body = JSON.parse(text);
@@ -131,7 +128,13 @@ describe("POST /v1/orders: success path", () => {
     expect(s.rz.calls.create[0].amountPaise).toBe(9900);
     expect(Number.isInteger(s.rz.calls.create[0].amountPaise)).toBe(true);
     expect(s.rz.calls.create[0].receipt).toMatch(/^PHX-[0-9A-Z]{20}$/);
-    expect(s.rz.calls.create[0].notes).not.toHaveProperty("email");
+    // Normalised phone and email travel in the Razorpay order notes.
+    expect(s.rz.calls.create[0].notes).toEqual({
+      order_reference: s.rz.calls.create[0].receipt,
+      product_slug: "ssc-2027",
+      phone: PHONE_E164,
+      email: EMAIL,
+    });
 
     expect(body).toEqual({
       orderReference: s.rz.calls.create[0].receipt,
@@ -141,15 +144,55 @@ describe("POST /v1/orders: success path", () => {
       currency: "INR",
       productName: "SSC 2027 Marathi Study Planner",
       email: EMAIL,
+      phone: PHONE_E164,
       statusToken: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
-    // No secret, token, hash or internal id in the response.
-    for (const secret of [KEY_SECRET, token, OTP_SECRET, "prod_ssc_2027", "ord_"]) expect(text).not.toContain(secret);
+    // No secret, hash or internal id in the response.
+    for (const secret of [KEY_SECRET, OTP_SECRET, "prod_ssc_2027", "ord_"]) expect(text).not.toContain(secret);
   });
 
-  it("stores local reference, Razorpay id, product, price, email, consent version and timestamp", async () => {
+  it("works with a phone only: no email is needed and the order stores an empty email", async () => {
     const s = setup();
-    await s.order(await s.verifiedToken());
+    for (const noEmail of [{ email: "" }, { email: undefined }, { email: null }, { email: "   " }]) {
+      const s2 = setup();
+      const res = await s2.order(noEmail);
+      expect(res.status, JSON.stringify(noEmail)).toBe(200);
+      const body = (await res.json()) as { email: string; phone: string };
+      expect(body.email).toBe("");
+      expect(body.phone).toBe(PHONE_E164);
+      expect(s2.rows("SELECT customer_email, customer_phone FROM orders")).toEqual([{ customer_email: "", customer_phone: PHONE_E164 }]);
+      // The notes carry the phone but no email key.
+      expect(s2.rz.calls.create[0].notes).toEqual({ order_reference: s2.rz.calls.create[0].receipt, product_slug: "ssc-2027", phone: PHONE_E164 });
+    }
+    // Same with the property omitted altogether.
+    const res = await s.post("/v1/orders", { productSlug: "ssc-2027", phone: PHONE, acceptedTerms: true, idempotencyKey: KEY });
+    expect(res.status).toBe(200);
+  });
+
+  it("normalises the phone and lower-cases and trims the email before storing", async () => {
+    const s = setup();
+    const res = await s.order({ phone: "+91 98765-43210", email: "  Buyer@Example.COM " });
+    expect(res.status).toBe(200);
+    expect(s.rows("SELECT customer_email, customer_phone FROM orders")).toEqual([{ customer_email: EMAIL, customer_phone: PHONE_E164 }]);
+  });
+
+  it("needs no email verification: nothing is read from or written to email_verifications", async () => {
+    const s = setup();
+    expect((await s.order()).status).toBe(200);
+    expect(s.rows("SELECT * FROM email_verifications")).toHaveLength(0);
+    expect(s.rows("SELECT verification_id FROM orders")[0].verification_id).toBeNull();
+  });
+
+  it("still accepts (and ignores) a leftover emailVerificationToken from a storefront tab opened before this release", async () => {
+    const s = setup();
+    const res = await s.order({ emailVerificationToken: "t".repeat(43) });
+    expect(res.status).toBe(200);
+    expect(s.rows("SELECT verification_id FROM orders")[0].verification_id).toBeNull();
+  });
+
+  it("stores local reference, Razorpay id, product, price, email, phone, consent version and timestamp", async () => {
+    const s = setup();
+    await s.order();
     const [o] = s.rows("SELECT * FROM orders");
     expect(o).toMatchObject({
       order_reference: s.rz.calls.create[0].receipt,
@@ -158,6 +201,7 @@ describe("POST /v1/orders: success path", () => {
       product_slug: "ssc-2027",
       release_version: "v1.1",
       customer_email: EMAIL,
+      customer_phone: PHONE_E164,
       amount_paise: 9900,
       currency: "INR",
       status: "created",
@@ -167,15 +211,11 @@ describe("POST /v1/orders: success path", () => {
       created_at: "2030-01-01T10:00:00.000Z",
       updated_at: expect.any(String),
     });
-    // The verification is consumed and linked to the order.
-    const [v] = s.rows("SELECT id, consumed_at FROM email_verifications");
-    expect(v.consumed_at).not.toBeNull();
-    expect(o.verification_id).toBe(v.id);
   });
 
   it("releases nothing: no download token and no paid state is created", async () => {
     const s = setup();
-    await s.order(await s.verifiedToken());
+    await s.order();
     expect(s.rows("SELECT * FROM download_tokens")).toHaveLength(0);
     expect(s.rows("SELECT * FROM payments")).toHaveLength(0);
     expect(s.rows("SELECT paid_at, status FROM orders")[0]).toEqual({ paid_at: null, status: "created" });
@@ -183,109 +223,82 @@ describe("POST /v1/orders: success path", () => {
 });
 
 describe("POST /v1/orders: rejections", () => {
+  const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
+
   it("never accepts an amount, currency or status from the browser", async () => {
     for (const extra of [{ amount: 1 }, { amountPaise: 1 }, { currency: "USD" }, { status: "paid" }, { price: 1 }]) {
       const s = setup();
-      const res = await s.order(await s.verifiedToken(), extra);
+      const res = await s.order(extra);
       expect(res.status).toBe(400);
-      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
+      expect(await code(res)).toBe("invalid_request");
       expect(s.rz.calls.create).toHaveLength(0);
+      expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
+    }
+  });
+
+  it("requires a valid Indian mobile number", async () => {
+    for (const phone of [undefined, "", "12345", "5876543210", "+14155550123", "not-a-phone"]) {
+      const s = setup();
+      const res = await s.order({ phone });
+      expect(res.status, String(phone)).toBe(400);
+      expect(await code(res)).toBe("invalid_request");
+      expect(s.rz.calls.create).toHaveLength(0);
+      expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
+    }
+  });
+
+  it("rejects a malformed email when one is given", async () => {
+    for (const email of ["not-an-email", "a@b", "two@@example.com", "spaces in@example.com"]) {
+      const s = setup();
+      const res = await s.order({ email });
+      expect(res.status, email).toBe(400);
       expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
     }
   });
 
   it("rejects an unknown product", async () => {
     const s = setup();
-    const res = await s.order(await s.verifiedToken(), { productSlug: "no-such-product" });
+    const res = await s.order({ productSlug: "no-such-product" });
     expect(res.status).toBe(404);
     expect(s.rz.calls.create).toHaveLength(0);
   });
 
   it("rejects an inactive product", async () => {
     const s = setup({ productActive: 0 });
-    const res = await s.order("t".repeat(43));
+    const res = await s.order();
     expect(res.status).toBe(404);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
   });
 
-  it("rejects a token that was verified for another email", async () => {
+  it("requires terms consent on the server", async () => {
     const s = setup();
-    const token = await s.verifiedToken("other@example.com");
-    const res = await s.order(token, { email: EMAIL });
+    const res = await s.order({ acceptedTerms: false });
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("verification_invalid");
-    expect(s.rz.calls.create).toHaveLength(0);
-  });
-
-  it("rejects a token verified for another product", async () => {
-    const s = setup();
-    const token = await s.verifiedToken(EMAIL, "other-product");
-    const res = await s.order(token);
-    expect(res.status).toBe(400);
-    expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
-  });
-
-  it("rejects an unknown, malformed or missing token", async () => {
-    const s = setup();
-    expect((await s.order("A".repeat(43))).status).toBe(400); // well-formed but never issued
-    expect((await s.order("short")).status).toBe(400); // malformed
-    const res = await s.post("/v1/orders", { productSlug: "ssc-2027", email: EMAIL, acceptedTerms: true, idempotencyKey: KEY });
-    expect(res.status).toBe(400);
-    expect(s.rz.calls.create).toHaveLength(0);
-  });
-
-  it("rejects an expired verification token and creates no order", async () => {
-    const s = setup();
-    const token = await s.verifiedToken();
-    s.clock.now += 31 * 60_000; // limit is 30 minutes
-    const res = await s.order(token);
-    expect(res.status).toBe(410);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("verification_expired");
-    expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
-    expect(s.rz.calls.create).toHaveLength(0);
-  });
-
-  it("rejects an already consumed token that is used with a different idempotency key", async () => {
-    const s = setup();
-    const token = await s.verifiedToken();
-    expect((await s.order(token)).status).toBe(200);
-    const res = await s.order(token, { idempotencyKey: "another-key-0123456789abc" });
-    expect(res.status).toBe(409);
-    expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
-    expect(s.rz.calls.create).toHaveLength(1);
-  });
-
-  it("requires terms consent on the server and does not burn the token when it is missing", async () => {
-    const s = setup();
-    const token = await s.verifiedToken();
-    for (const acceptedTerms of [false]) {
-      const res = await s.order(token, { acceptedTerms });
-      expect(res.status).toBe(400);
-      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("terms_not_accepted");
-    }
-    const missing = await s.post("/v1/orders", { productSlug: "ssc-2027", email: EMAIL, emailVerificationToken: token, idempotencyKey: KEY });
+    expect(await code(res)).toBe("terms_not_accepted");
+    const missing = await s.post("/v1/orders", { productSlug: "ssc-2027", phone: PHONE, idempotencyKey: KEY });
     expect(missing.status).toBe(400);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
-    expect(s.rows("SELECT consumed_at FROM email_verifications")[0].consumed_at).toBeNull();
-    // The customer can still tick the box and pay with the same verification.
-    expect((await s.order(token)).status).toBe(200);
+    // The customer can still accept and pay with the same key.
+    expect((await s.order()).status).toBe(200);
+  });
+
+  it("rejects a bad idempotency key", async () => {
+    const s = setup();
+    expect((await s.order({ idempotencyKey: "short" })).status).toBe(400);
+    expect((await s.order({ idempotencyKey: undefined })).status).toBe(400);
+    expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
   });
 
   it("enforces the product origin in production", async () => {
     const s = setup({ environment: "production" });
-    const res = await s.post(
-      "/v1/orders",
-      { productSlug: "ssc-2027", email: EMAIL, emailVerificationToken: "t".repeat(43), acceptedTerms: true, idempotencyKey: KEY },
-      "203.0.113.7",
-      "https://other.phixl.online",
-    );
+    const res = await s.post("/v1/orders", { productSlug: "ssc-2027", phone: PHONE, acceptedTerms: true, idempotencyKey: KEY }, "203.0.113.7", "https://other.phixl.online");
     expect(res.status).toBe(403);
   });
 
   it("rate limits order creation per IP on the server", async () => {
     const s = setup();
     let last = 0;
-    for (let i = 0; i < 21; i++) last = (await s.order("A".repeat(43), {}, "198.51.100.9")).status;
+    for (let i = 0; i < 21; i++) last = (await s.order({ idempotencyKey: `rate-key-${String(i).padStart(10, "0")}` }, "198.51.100.9")).status;
     expect(last).toBe(429);
   });
 });
@@ -293,8 +306,7 @@ describe("POST /v1/orders: rejections", () => {
 describe("Idempotency and retry safety", () => {
   it("double click: two simultaneous requests create exactly one local order and one Razorpay order", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const [a, b] = await Promise.all([s.order(token), s.order(token)]);
+    const [a, b] = await Promise.all([s.order(), s.order()]);
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     const [ja, jb] = [await a.json(), await b.json()];
@@ -303,52 +315,47 @@ describe("Idempotency and retry safety", () => {
     expect(s.rz.remote.size).toBe(1);
   });
 
-  it("concurrent requests with different keys for one token create one order; the other is refused", async () => {
+  it("different keys are different orders (a new attempt after the inputs changed)", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const res = await Promise.all([s.order(token, { idempotencyKey: "key-aaaaaaaaaaaaaaaaaaaa" }), s.order(token, { idempotencyKey: "key-bbbbbbbbbbbbbbbbbbbb" })]);
-    expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
-    expect(s.rz.remote.size).toBe(1);
+    expect((await s.order({ idempotencyKey: "key-aaaaaaaaaaaaaaaaaaaa" })).status).toBe(200);
+    expect((await s.order({ idempotencyKey: "key-bbbbbbbbbbbbbbbbbbbb", phone: "9123456789" })).status).toBe(200);
+    expect(s.rows("SELECT * FROM orders")).toHaveLength(2);
   });
 
   it("browser retry with the same key returns the same order without a second Razorpay call", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const first = await (await s.order(token)).json();
-    const second = await (await s.order(token)).json();
+    const first = await (await s.order()).json();
+    const second = await (await s.order()).json();
     expect(second).toEqual(first);
     expect(s.rz.calls.create).toHaveLength(1);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
   });
 
-  it("a retry cannot take over an order with another email", async () => {
+  it("a retry with the same key but another phone or email is a conflict, not a second order", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    await s.order(token);
-    const res = await s.order(token, { email: "attacker@example.com" });
-    expect(res.status).toBe(400); // token is bound to the verified email
+    await s.order();
+    for (const over of [{ email: "attacker@example.com" }, { phone: "9123456789" }, { email: "" }]) {
+      const res = await s.order(over);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("idempotency_conflict");
+    }
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
+    expect(s.rz.calls.create).toHaveLength(1);
   });
 
-  it("reusing a key with a different verification is a conflict, not a second order", async () => {
+  it("a phone-only order can be retried with the same key", async () => {
     const s = setup();
-    const t1 = await s.verifiedToken();
-    expect((await s.order(t1)).status).toBe(200);
-    s.clock.now += 61_000; // OTP resend cooldown
-    const t2 = await s.verifiedToken();
-    const res = await s.order(t2); // same KEY, new verification
-    expect(res.status).toBe(409);
+    const a = await (await s.order({ email: "" })).json();
+    const b = await (await s.order({ email: "" })).json();
+    expect(b).toEqual(a);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
-    expect(s.rows("SELECT consumed_at FROM email_verifications WHERE consumed_at IS NOT NULL")).toHaveLength(1);
   });
 
   it("does not reopen checkout for an order that already returned from payment", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const o = (await (await s.order(token)).json()) as { orderReference: string; razorpayOrderId: string };
+    const o = (await (await s.order()).json()) as { orderReference: string; razorpayOrderId: string };
     expect((await s.callback({ orderReference: o.orderReference, razorpayOrderId: o.razorpayOrderId })).status).toBe(200);
-    const retry = await s.order(token);
+    const retry = await s.order();
     expect(retry.status).toBe(409);
     expect(((await retry.json()) as { error: { code: string } }).error.code).toBe("order_not_payable");
   });
@@ -357,9 +364,8 @@ describe("Idempotency and retry safety", () => {
 describe("Razorpay failures and reconciliation", () => {
   it("Razorpay API error: safe error, no charge, local order kept, retry then succeeds on the same order", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
     s.rz.ctl.mode = "api_error";
-    const res = await s.order(token);
+    const res = await s.order();
     expect(res.status).toBe(502);
     const text = await res.text();
     expect(JSON.parse(text).error.code).toBe("payment_provider_error");
@@ -367,7 +373,7 @@ describe("Razorpay failures and reconciliation", () => {
     expect(s.rows("SELECT razorpay_order_id, status FROM orders")).toEqual([{ razorpay_order_id: null, status: "created" }]);
 
     s.rz.ctl.mode = "ok";
-    const retry = await s.order(token);
+    const retry = await s.order();
     expect(retry.status).toBe(200);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
     expect(s.rows("SELECT razorpay_order_id FROM orders")[0].razorpay_order_id).toBe("order_Test1");
@@ -375,15 +381,14 @@ describe("Razorpay failures and reconciliation", () => {
 
   it("timeout after Razorpay created the order: the retry adopts it by receipt instead of creating a second one", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
     s.rz.ctl.mode = "timeout_after_create";
-    const res = await s.order(token);
+    const res = await s.order();
     expect(res.status).toBe(504);
     expect(JSON.parse(await res.text()).error.code).toBe("payment_provider_timeout");
     expect(s.rz.remote.size).toBe(1); // Razorpay did create it
 
     s.rz.ctl.mode = "ok";
-    const retry = await s.order(token);
+    const retry = await s.order();
     expect(retry.status).toBe(200);
     const body = (await retry.json()) as { razorpayOrderId: string };
     expect(body.razorpayOrderId).toBe("order_Test1");
@@ -395,31 +400,29 @@ describe("Razorpay failures and reconciliation", () => {
 
   it("timeout before Razorpay created anything: the retry creates the order once", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
     s.rz.ctl.mode = "timeout_before_create";
-    expect((await s.order(token)).status).toBe(504);
+    expect((await s.order()).status).toBe(504);
     s.rz.ctl.mode = "ok";
-    expect((await s.order(token)).status).toBe(200);
+    expect((await s.order()).status).toBe(200);
     expect(s.rz.remote.size).toBe(1);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
   });
 
   it("refuses to adopt a Razorpay order whose amount differs from the local order", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
     s.rz.ctl.mode = "timeout_before_create";
-    await s.order(token);
+    await s.order();
     s.rz.remote.set(s.rz.calls.create[0].receipt, { id: "order_Bad", amount: 1, currency: "INR", receipt: s.rz.calls.create[0].receipt, status: "created" });
     s.rz.ctl.mode = "ok";
-    const res = await s.order(token);
+    const res = await s.order();
     expect(res.status).toBe(502);
     expect(s.rows("SELECT razorpay_order_id FROM orders")[0].razorpay_order_id).toBeNull();
   });
 
-  it("refuses to run with live mode or a live key, and never calls Razorpay", async () => {
+  it("refuses to run with live mode or a live key outside production, and never calls Razorpay", async () => {
     for (const o of [{ mode: "live" }, { keyId: "rzp_live_abc123" }, { mode: "" }]) {
       const s = setup(o);
-      const res = await s.order(await s.verifiedToken());
+      const res = await s.order();
       expect(res.status).toBe(500);
       expect(((await res.json()) as { error: { code: string } }).error.code).toBe("server_misconfigured");
       expect(s.rz.calls.create).toHaveLength(0);
@@ -430,21 +433,20 @@ describe("Razorpay failures and reconciliation", () => {
     expect(assertTestMode("live", { keyId: "rzp_test_x1", keySecret: "s" })).toBeNull();
   });
 
-  it("does not log secrets, tokens or the customer email", async () => {
+  it("does not log secrets, the phone number or the customer email", async () => {
     const s = setup();
     const logs: string[] = [];
     for (const m of ["log", "info", "warn", "error", "debug"] as const) {
       vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
     }
-    const token = await s.verifiedToken();
     s.rz.ctl.mode = "api_error";
-    await s.order(token);
+    await s.order();
     s.rz.ctl.mode = "ok";
-    await s.order(token);
+    await s.order();
     await s.callback();
     const all = logs.join("\n");
     expect(all).toContain("razorpay api"); // failures are logged, but only the kind and status
-    for (const secret of [KEY_SECRET, KEY_ID, token, EMAIL, OTP_SECRET]) expect(all).not.toContain(secret);
+    for (const secret of [KEY_SECRET, KEY_ID, EMAIL, OTP_SECRET, PHONE, PHONE_E164]) expect(all).not.toContain(secret);
   });
 });
 
@@ -498,9 +500,8 @@ describe("Razorpay client", () => {
 });
 
 describe("POST /v1/payments/callback", () => {
-  async function paidAttempt(s: ReturnType<typeof setup>) {
-    const o = (await (await s.order(await s.verifiedToken())).json()) as { orderReference: string; razorpayOrderId: string };
-    return o;
+  async function paidAttempt(s: ReturnType<typeof setup>, over: Record<string, unknown> = {}) {
+    return (await (await s.order(over)).json()) as { orderReference: string; razorpayOrderId: string };
   }
 
   it("records the callback as pending verification and never as paid", async () => {
@@ -559,12 +560,7 @@ describe("POST /v1/payments/callback", () => {
   it("does not let a payment id be attached to a second order", async () => {
     const s = setup();
     const a = await paidAttempt(s);
-    s.clock.now += 61_000;
-    const t2 = await s.verifiedToken("second@example.com");
-    const b = (await (await s.order(t2, { email: "second@example.com", idempotencyKey: "second-key-0123456789ab" })).json()) as {
-      orderReference: string;
-      razorpayOrderId: string;
-    };
+    const b = await paidAttempt(s, { phone: "9123456789", idempotencyKey: "second-key-0123456789ab" });
     expect((await s.callback({ orderReference: a.orderReference, razorpayOrderId: a.razorpayOrderId })).status).toBe(200);
     const res = await s.callback({ orderReference: b.orderReference, razorpayOrderId: b.razorpayOrderId });
     expect(res.status).toBe(409);
@@ -605,41 +601,64 @@ describe("Migration 0003", () => {
 });
 
 
+describe("Migration 0008", () => {
+  it("adds customer_phone without touching existing orders, and an order with no email is stored with an empty string", () => {
+    const dir = fileURLToPath(new URL("../migrations/", import.meta.url));
+    const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+    for (const f of files.filter((n) => n < "0008")) db.exec(readFileSync(dir + f, "utf8"));
+    db.exec(`INSERT INTO products (id, slug, domain, name, description, price_paise, current_release) VALUES ('p','s','d.example','n','d',9900,'v1')`);
+    db.exec(`INSERT INTO orders (id, order_reference, product_id, product_slug, release_version, customer_email, amount_paise, currency, status, paid_at)
+             VALUES ('o1','PHX-OLD','p','s','v1','old@example.com',9900,'INR','paid','2030-01-01T00:00:00.000Z')`);
+
+    db.exec(readFileSync(dir + "0008_customer_phone.sql", "utf8"));
+
+    expect(db.prepare("SELECT customer_email, customer_phone, status, paid_at, amount_paise FROM orders").all()).toEqual([
+      { customer_email: "old@example.com", customer_phone: null, status: "paid", paid_at: "2030-01-01T00:00:00.000Z", amount_paise: 9900 },
+    ]);
+    // customer_email is still NOT NULL on the live table, so a phone-only order must store "" (never NULL).
+    expect(() =>
+      db.exec(`INSERT INTO orders (id, order_reference, product_id, product_slug, release_version, customer_email, amount_paise, currency)
+               VALUES ('o2','PHX-NULL','p','s','v1',NULL,9900,'INR')`),
+    ).toThrow(/NOT NULL/);
+    db.exec(`INSERT INTO orders (id, order_reference, product_id, product_slug, release_version, customer_email, customer_phone, amount_paise, currency)
+             VALUES ('o3','PHX-NOEMAIL','p','s','v1','','+919876543210',9900,'INR')`);
+    expect(db.prepare("SELECT customer_email, customer_phone FROM orders WHERE id = 'o3'").all()).toEqual([{ customer_email: "", customer_phone: "+919876543210" }]);
+  });
+});
+
 // ------------------------------------------------------------------------------------------------ Phase 2D: release pinning and the status token
 
 describe("Phase 2D: orders are pinned to the published release and carry a hashed status token", () => {
   it("pins the new order to the current published release and preserves its version", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    expect((await s.order(token)).status).toBe(200);
+    expect((await s.order()).status).toBe(200);
     const row = s.rows("SELECT product_release_id, release_version FROM orders")[0];
     const rel = s.rows("SELECT id, version, status, is_current FROM product_releases WHERE product_id='prod_ssc_2027'")[0];
     expect(row).toEqual({ product_release_id: rel.id, release_version: "v1.1" });
     expect(rel).toMatchObject({ status: "published", is_current: 1 });
   });
 
-  it("refuses to sell a DRAFT release, before consuming the email verification or creating anything", async () => {
+  it("refuses to sell a DRAFT release and creates nothing", async () => {
     const s = setup({ release: "draft" });
-    const token = await s.verifiedToken();
-    const res = await s.order(token);
+    const res = await s.order();
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("release_unavailable");
     expect(s.rows("SELECT * FROM orders")).toHaveLength(0);
     expect(s.rz.calls.create).toHaveLength(0);
-    expect(s.rows("SELECT consumed_at FROM email_verifications")[0].consumed_at).toBeNull();
   });
 
   it("refuses a product with no release at all", async () => {
     const s = setup({ release: "none" });
-    const token = await s.verifiedToken();
-    expect((await s.order(token)).status).toBe(409);
+    expect((await s.order()).status).toBe(409);
     expect(s.rz.calls.create).toHaveLength(0);
   });
 
   it("returns a status token, stores only its keyed hash with a 24 hour expiry, and a retry returns the SAME token", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const first = (await (await s.order(token)).json()) as { statusToken: string };
+    const first = (await (await s.order()).json()) as { statusToken: string };
     expect(first.statusToken).toMatch(/^[0-9a-f]{64}$/);
     const row = s.rows("SELECT status_token_hash, status_token_expires_at FROM orders")[0];
     expect(row.status_token_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -647,15 +666,14 @@ describe("Phase 2D: orders are pinned to the published release and carry a hashe
     expect(row.status_token_expires_at).toBe(new Date(s.clock.now + 24 * 3600_000).toISOString());
     expect(s.allCellValues().some((v) => v.includes(first.statusToken))).toBe(false);
 
-    const again = (await (await s.order(token)).json()) as { statusToken: string };
+    const again = (await (await s.order()).json()) as { statusToken: string };
     expect(again.statusToken).toBe(first.statusToken);
     expect(s.rows("SELECT * FROM orders")).toHaveLength(1);
   });
 
   it("two simultaneous requests both receive the same, working status token", async () => {
     const s = setup();
-    const token = await s.verifiedToken();
-    const [a, b] = (await Promise.all([s.order(token), s.order(token)])).map((r) => r.json() as Promise<{ statusToken: string; orderReference: string }>);
+    const [a, b] = (await Promise.all([s.order(), s.order()])).map((r) => r.json() as Promise<{ statusToken: string; orderReference: string }>);
     const [ja, jb] = [await a, await b];
     expect(ja.statusToken).toBe(jb.statusToken);
     const res = await s.worker.fetch(
@@ -663,12 +681,12 @@ describe("Phase 2D: orders are pinned to the published release and carry a hashe
       s.env,
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ stage: "payment_pending", terminal: false });
+    expect(await res.json()).toMatchObject({ stage: "payment_pending", terminal: false, customerPhone: PHONE_E164, customerEmail: EMAIL });
   });
 
   it("the release pin of an order can never be changed afterwards", async () => {
     const s = setup();
-    await s.order(await s.verifiedToken());
+    await s.order();
     expect(() => s.sqlite.prepare("UPDATE orders SET product_release_id = NULL").run()).toThrow(/immutable/);
     expect(() => s.sqlite.prepare("UPDATE orders SET release_version = 'v9'").run()).toThrow(/immutable/);
   });

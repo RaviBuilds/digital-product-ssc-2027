@@ -3,6 +3,7 @@ import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { PRODUCT } from "@/lib/config";
 import { META_PIXEL_ID, metaPixelBaseCode } from "@/lib/metaPixel";
+import { handoffScript } from "@/lib/handoff";
 import { MetaPixelRouteTracker } from "@/components/MetaPixelRouteTracker";
 import { GA_ID, googleTagBaseCode } from "@/lib/analytics";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} ${devanagari.variable} h-full antialiased`}>
       <head>
+        {/* First, before any tag: moves the order token out of the /success/ address bar so analytics never see it (lib/handoff.ts). */}
+        <script id="order-handoff" dangerouslySetInnerHTML={{ __html: handoffScript }} />
         {META_PIXEL_ID && <script id="meta-pixel" dangerouslySetInnerHTML={{ __html: metaPixelBaseCode(META_PIXEL_ID) }} />}
         {GA_ID && <script id="google-tag" dangerouslySetInnerHTML={{ __html: googleTagBaseCode(GA_ID) }} />}
       </head>

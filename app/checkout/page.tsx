@@ -7,7 +7,7 @@ import { Shell } from "@/components/Shell";
 import { useT } from "@/components/landing/i18n";
 import { useProduct } from "@/lib/api";
 import { PRODUCT_SLUG, formatPrice } from "@/lib/config";
-import { OtpError, sendOtp, verifyOtp, type OtpErrorCode } from "@/lib/otp";
+import { isAcceptableEmail, isValidIndianMobile, normalizeMobileInput, toE164 } from "@/lib/phone";
 import {
   OrderError,
   createOrder,
@@ -18,33 +18,31 @@ import {
   type RazorpaySuccess,
 } from "@/lib/razorpay";
 import { saveOrderSession } from "@/lib/orderStatus";
+import { orderPath } from "@/lib/savedOrder";
 import { trackInitiateCheckout } from "@/lib/metaPixel";
 
-type Phase = "email" | "sending" | "code" | "verifying" | "verified";
 /** idle -> creating (server order) -> open (Razorpay window) -> forwarding (callback + server verification) */
 type PayState = "idle" | "creating" | "open" | "forwarding";
 /** Picks the Marathi or English string for the current language (Marathi is the default, `?lang=en` switches). */
 type Tr = (en: string, mr: string) => string;
 
-/** What the customer sees when a step fails. `action` says how they recover. */
 interface Notice {
   tone: "error" | "info";
   text: string;
-  action?: "retry-send" | "new-code";
 }
 
 /**
- * OTP progress kept in sessionStorage so a reload of the in-app browser (for example while the parent opens Gmail to read
- * the code) lands back on the same step. It lives in this tab only and expires after 12 minutes, so a stale token is never reused.
+ * Checkout state kept in sessionStorage (this tab only) so a reload of an in-app browser (WhatsApp, Instagram, Facebook) lands back on the
+ * same form and, crucially, reuses the same idempotency key, so a reload or a double tap can never create a second order. The key is replaced
+ * as soon as the phone or email changes (a different purchase intent), and the whole record expires after 12 minutes.
  */
 const STATE_KEY = `phixl_checkout_state_${PRODUCT_SLUG}`;
 const CHECKOUT_TRACKED_KEY = `phixl_checkout_tracked_${PRODUCT_SLUG}`;
 const STATE_TTL_MS = 12 * 60 * 1000;
 
 interface SavedState {
+  phone: string;
   email: string;
-  step: "code" | "verified";
-  verificationToken: string | null;
   idempotencyKey: string;
   savedAt: number;
 }
@@ -73,11 +71,11 @@ function loadState(): SavedState | null {
     const valid =
       s !== null &&
       typeof s === "object" &&
+      typeof s.phone === "string" &&
       typeof s.email === "string" &&
-      s.email.length > 0 &&
-      (s.step === "code" || (s.step === "verified" && typeof s.verificationToken === "string" && s.verificationToken.length > 0)) &&
-      typeof s.savedAt === "number" &&
       typeof s.idempotencyKey === "string" &&
+      /^[A-Za-z0-9_-]{16,64}$/.test(s.idempotencyKey) &&
+      typeof s.savedAt === "number" &&
       Date.now() - s.savedAt >= 0 &&
       Date.now() - s.savedAt < STATE_TTL_MS;
     if (!valid) {
@@ -91,97 +89,24 @@ function loadState(): SavedState | null {
   }
 }
 
-function describe(err: unknown, t: Tr): { notice: Notice; cooldown?: number; phaseHint?: "email" | "code" } {
-  if (!(err instanceof OtpError)) {
-    return { notice: { tone: "error", text: t("Something went wrong. Please try again.", "काहीतरी चुकले. कृपया पुन्हा प्रयत्न करा.") } };
-  }
-  const code: OtpErrorCode = err.code;
-  switch (code) {
-    case "otp_invalid":
-      return {
-        notice: {
-          tone: "error",
-          text:
-            err.attemptsRemaining !== undefined
-              ? t(
-                  `That code is not correct. ${err.attemptsRemaining} ${err.attemptsRemaining === 1 ? "attempt" : "attempts"} left.`,
-                  `कोड बरोबर नाही. ${err.attemptsRemaining} प्रयत्न शिल्लक.`,
-                )
-              : t("That code is not correct.", "कोड बरोबर नाही."),
-        },
-      };
-    case "otp_expired":
-      return {
-        notice: {
-          tone: "error",
-          text: t("This code has expired. Request a new code.", "या कोडची मुदत संपली आहे. नवा कोड मागवा."),
-          action: "new-code",
-        },
-      };
-    case "otp_attempts_exceeded":
-      return {
-        notice: {
-          tone: "error",
-          text: t("Too many incorrect attempts. Request a new code.", "खूप चुकीचे प्रयत्न झाले. नवा कोड मागवा."),
-          action: "new-code",
-        },
-      };
-    case "otp_cooldown":
-      return {
-        notice: { tone: "info", text: t("Please wait a moment before requesting another code.", "दुसरा कोड मागवण्यापूर्वी थोडा वेळ थांबा.") },
-        cooldown: err.retryAfterSeconds,
-        phaseHint: "code",
-      };
-    case "rate_limited":
-      return {
-        notice: {
-          tone: "error",
-          text: err.retryAfterSeconds
-            ? t(
-                `Too many requests. Please try again in ${Math.ceil(err.retryAfterSeconds / 60)} minute(s).`,
-                `खूप विनंत्या झाल्या. ${Math.ceil(err.retryAfterSeconds / 60)} मिनिटांनी पुन्हा प्रयत्न करा.`,
-              )
-            : t("Too many requests. Please try again later.", "खूप विनंत्या झाल्या. कृपया नंतर पुन्हा प्रयत्न करा."),
-        },
-        cooldown: err.retryAfterSeconds,
-      };
-    case "email_delivery_failed":
-      return {
-        notice: {
-          tone: "error",
-          text: t("We could not send the verification email. Please try again.", "पडताळणी ईमेल पाठवता आला नाही. कृपया पुन्हा प्रयत्न करा."),
-          action: "retry-send",
-        },
-      };
-    case "invalid_request":
-      return { notice: { tone: "error", text: t("Please check the email address and try again.", "कृपया ईमेल पत्ता तपासून पुन्हा प्रयत्न करा.") } };
-    case "product_not_found":
-      return { notice: { tone: "error", text: t("This product is not available for purchase right now.", "हे उत्पादन सध्या खरेदीसाठी उपलब्ध नाही.") } };
-    case "network":
-      return { notice: { tone: "error", text: err.message, action: "retry-send" } };
-    default:
-      return { notice: { tone: "error", text: err.message } };
-  }
-}
-
 export default function Checkout() {
   const state = useProduct();
   const t: Tr = useT();
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [agreed, setAgreed] = useState(false);
-  const [phase, setPhase] = useState<Phase>("email");
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [cooldown, setCooldown] = useState(0);
-  // Kept in memory and mirrored to sessionStorage (see STATE_KEY). The server stores just a hash and re-checks it when the order is created.
-  const [verificationToken, setVerificationToken] = useState<string | null>(null);
-  const [pay, setPay] = useState<PayState>("idle");
   const router = useRouter();
-  // One key per verified email session. A retry sends the same key, so the server returns the same order.
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [pay, setPay] = useState<PayState>("idle");
+  // Reused for a retry of the SAME phone + email; replaced when either changes. Mirrored in sessionStorage (see STATE_KEY).
   const idempotencyKey = useRef("");
+  const keyFor = useRef({ phone: "", email: "" });
   // Synchronous guard: state updates are async, so a fast double click could otherwise start two orders.
   const submitLock = useRef(false);
   const returnedFromRazorpay = useRef(false);
+  const phoneInput = useRef<HTMLInputElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   // InitiateCheckout is sent once per checkout visit, as soon as the product is ready. The ref guards re-renders and
   // strict-mode effect replays; the sessionStorage flag stops a webview reload (same tab, same session) from sending it again.
   const checkoutTracked = useRef(false);
@@ -199,22 +124,21 @@ export default function Checkout() {
     trackInitiateCheckout(state.product.pricePaise);
   }
 
-  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const phoneValid = isValidIndianMobile(phone);
+  const emailValid = isAcceptableEmail(email);
+  const showPhoneError = phone !== "" ? !phoneValid && (phoneTouched || phone.length >= 10) : phoneTouched;
+  const showEmailError = email.trim() !== "" && !emailValid && emailTouched;
 
-  // Restore OTP progress after a reload. Runs once on mount, after hydration, so the static HTML and first render match.
+  // Restore the form (and the idempotency key) after a reload. Runs once on mount, after hydration, so the static HTML and first render match.
   useEffect(() => {
     const saved = loadState();
     if (!saved) return;
-    idempotencyKey.current = saved.idempotencyKey || crypto.randomUUID();
+    idempotencyKey.current = saved.idempotencyKey;
+    keyFor.current = { phone: saved.phone, email: saved.email.trim().toLowerCase() };
     /* Reading sessionStorage during render would break static-export hydration, so the restore must happen here. */
     /* eslint-disable react-hooks/set-state-in-effect */
+    setPhone(saved.phone);
     setEmail(saved.email);
-    if (saved.step === "verified" && saved.verificationToken) {
-      setVerificationToken(saved.verificationToken);
-      setPhase("verified");
-    } else {
-      setPhase("code");
-    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -226,109 +150,71 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productReady]);
 
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(id);
-  }, [cooldown]);
-
-  async function requestCode() {
-    setNotice(null);
-    setOtp("");
-    setPhase("sending");
-    try {
-      const res = await sendOtp(email.trim());
-      setCooldown(res.resendAfterSeconds);
-      const minutes = Math.round(res.expiresInSeconds / 60);
-      setNotice({
-        tone: "info",
-        text: t(
-          `We sent a 6-digit code to ${email.trim()}. It is valid for ${minutes} minutes.`,
-          `${email.trim()} वर 6 अंकी कोड पाठवला आहे. तो ${minutes} मिनिटे वैध आहे.`,
-        ),
-      });
-      setPhase("code");
-      saveState({ email: email.trim(), step: "code", verificationToken: null, idempotencyKey: "" });
-    } catch (err) {
-      const d = describe(err, t);
-      setNotice(d.notice);
-      if (d.cooldown) setCooldown(d.cooldown);
-      setPhase(d.phaseHint ?? "email");
-    }
-  }
-
-  async function submitCode() {
-    setNotice(null);
-    setPhase("verifying");
-    try {
-      const res = await verifyOtp(email.trim(), otp);
-      setVerificationToken(res.verificationToken);
-      idempotencyKey.current = crypto.randomUUID();
-      setPhase("verified");
-      saveState({ email: email.trim(), step: "verified", verificationToken: res.verificationToken, idempotencyKey: idempotencyKey.current });
-    } catch (err) {
-      const d = describe(err, t);
-      setNotice(d.notice);
-      setOtp("");
-      setPhase("code");
-    }
-  }
-
-  function changeEmail() {
-    clearState();
-    setPhase("email");
-    setOtp("");
-    setNotice(null);
-    setVerificationToken(null);
-    idempotencyKey.current = "";
-  }
-
-  const busy = phase === "sending" || phase === "verifying";
-  // Enabled only when the backend confirmed the email, the terms box is ticked and the product loaded
-  // (the API returns 404 for an inactive product, so "ready" means purchasable). The server re-checks all of it.
-  const canContinue =
-    state.status === "ready" && phase === "verified" && verificationToken !== null && agreed && pay === "idle";
-
   /**
    * Razorpay returned from a payment. The browser's callback is only a claim. This hands the claim to the server, asks the
-   * server to verify it (signature plus an authenticated Razorpay read) and then moves to the status page, which shows only
+   * server to verify it (signature plus an authenticated Razorpay read) and then moves to the success page, which shows only
    * what the server reports. A pending answer, a gateway timeout or a lost connection are not failures: the webhook and
-   * scheduled reconciliation can still confirm the payment, and the status page keeps checking.
+   * scheduled reconciliation can still confirm the payment, and the success page keeps checking.
    */
   async function finish(order: { orderReference: string; statusToken: string; amountPaise: number }, response: RazorpaySuccess) {
     setPay("forwarding");
-    // Kept for the status page (this tab only). The token is a capability for this one order and is never put in a query string.
-    saveOrderSession({ orderReference: order.orderReference, statusToken: order.statusToken, amountPaise: order.amountPaise, payment: response });
-    // The email verification is spent once the order exists. Do not restore it after leaving this page.
+    // Kept for the success page (this tab only). `fresh` marks a purchase completed here: only that may send the Purchase ad event.
+    saveOrderSession({ orderReference: order.orderReference, statusToken: order.statusToken, amountPaise: order.amountPaise, fresh: true, payment: response });
+    // The order exists and is paid or being confirmed: the next purchase must use a new key.
     clearState();
+    idempotencyKey.current = "";
     await forwardCallback(order.orderReference, response);
     const outcome = await verifyWithRetry(order.orderReference, response);
-    const hand = `#ref=${encodeURIComponent(order.orderReference)}&t=${encodeURIComponent(order.statusToken)}`;
+    if (outcome.kind === "paid" && outcome.orderToken) {
+      // The permanent link. A full page load (not router.push) so the head script keeps the token out of analytics and the history stays clean.
+      window.location.assign(orderPath(order.orderReference, outcome.orderToken));
+      return;
+    }
     switch (outcome.kind) {
       case "invalid":
-        // The signature or pairing did not check out. Nothing is released. Do not keep the proof around.
+        // The signature or pairing did not check out. Nothing is released.
         router.push(`/failed/?reason=verification&ref=${encodeURIComponent(order.orderReference)}`);
         return;
       case "failed":
         router.push(`/failed/?ref=${encodeURIComponent(order.orderReference)}`);
         return;
       default:
-        // paid, pending or unavailable (timeout): the status page shows the verified state and keeps checking.
-        router.push(`/success/${hand}`);
+        // pending or unavailable (timeout), or paid without a recovery token: the success page shows the verified state and keeps checking.
+        router.push(`/success/#ref=${encodeURIComponent(order.orderReference)}&t=${encodeURIComponent(order.statusToken)}`);
     }
   }
 
   async function startPayment() {
-    if (submitLock.current || !canContinue || !verificationToken || state.status !== "ready") return;
+    if (submitLock.current || pay !== "idle" || state.status !== "ready") return;
+    setPhoneTouched(true);
+    setEmailTouched(true);
+    if (!phoneValid) {
+      phoneInput.current?.focus();
+      return;
+    }
+    if (!emailValid) {
+      emailInput.current?.focus();
+      return;
+    }
     submitLock.current = true;
     trackCheckoutOnce();
     setNotice(null);
     setPay("creating");
+
+    const cleanEmail = email.trim().toLowerCase();
+    // One idempotency key per (phone, email). The same inputs after a reload or a retry reuse it; changed inputs are a new purchase intent.
+    if (!idempotencyKey.current || keyFor.current.phone !== phone || keyFor.current.email !== cleanEmail) {
+      idempotencyKey.current = crypto.randomUUID();
+      keyFor.current = { phone, email: cleanEmail };
+    }
+    saveState({ phone, email, idempotencyKey: idempotencyKey.current });
+
     try {
       const order = await createOrder({
-        email: email.trim(),
-        verificationToken,
-        acceptedTerms: agreed,
+        phone: toE164(phone),
+        email: cleanEmail,
+        // Paying is the acceptance of the Terms and the refund policy, stated directly above the button. The server records the time and policy version.
+        acceptedTerms: true,
         idempotencyKey: idempotencyKey.current,
       });
       await loadCheckoutScript();
@@ -346,8 +232,8 @@ export default function Checkout() {
           setNotice({
             tone: "info",
             text: t(
-              "The payment window was closed. You have not been charged. You can continue to payment again.",
-              "पेमेंट विंडो बंद झाली. तुमच्याकडून पैसे घेतलेले नाहीत. तुम्ही पुन्हा पेमेंटकडे जाऊ शकता.",
+              "The payment window was closed. You have not been charged. You can pay again whenever you are ready.",
+              "पेमेंट विंडो बंद झाली. तुमच्याकडून पैसे घेतलेले नाहीत. तयार असाल तेव्हा पुन्हा पेमेंट करू शकता.",
             ),
           });
         },
@@ -368,28 +254,28 @@ export default function Checkout() {
         return;
       }
       switch (err.code) {
-        case "verification_invalid":
-        case "verification_expired":
-        case "verification_consumed":
-        case "idempotency_conflict":
-          // Start over with a fresh email check. The server will not reuse a spent verification.
-          clearState();
-          setVerificationToken(null);
-          idempotencyKey.current = "";
-          setPhase("email");
-          setOtp("");
+        case "invalid_request":
+          setPhoneTouched(true);
+          setEmailTouched(true);
           setNotice({
             tone: "error",
             text: t(
-              "Your email verification is no longer valid. Please verify your email again.",
-              "तुमची ईमेल पडताळणी आता वैध नाही. कृपया ईमेल पुन्हा पडताळा.",
+              "Please check your mobile number and email and try again.",
+              "कृपया तुमचा मोबाईल नंबर आणि ईमेल तपासून पुन्हा प्रयत्न करा.",
             ),
           });
           break;
-        case "order_not_payable":
-          // An order for this verification already exists and is no longer open. Its status needs the token that was
-          // issued when it was created; if this tab has it the status page shows it, otherwise it explains what to do.
+        case "idempotency_conflict":
+          // The key belongs to an earlier order with other details. Start a fresh attempt.
           clearState();
+          idempotencyKey.current = "";
+          setNotice({ tone: "info", text: t("Please tap the pay button once more.", "कृपया पेमेंट बटन पुन्हा एकदा दाबा.") });
+          break;
+        case "order_not_payable":
+          // An order for this key already exists and is no longer open (paid or being confirmed). If this tab holds its token, the
+          // success page shows it; otherwise it explains what to do.
+          clearState();
+          idempotencyKey.current = "";
           submitLock.current = true;
           router.push("/success/");
           break;
@@ -415,9 +301,9 @@ export default function Checkout() {
     }
   }
 
-  const primaryButton = "min-h-12 w-full rounded-lg bg-[#C4006B] font-semibold text-white hover:bg-[#9f0057] disabled:opacity-50";
-  const secondaryButton = "min-h-12 w-full rounded-lg border border-[#102a4c]/40 font-medium text-[#102a4c] disabled:opacity-50";
-  const fieldClass = "mt-1 block min-h-12 w-full rounded-lg border border-[#102a4c]/40 bg-white px-3 text-base text-[#102a4c] disabled:bg-[#102a4c]/5";
+  const busy = pay !== "idle";
+  const primaryButton = "min-h-14 w-full rounded-lg bg-[#C4006B] px-4 text-lg font-bold text-white hover:bg-[#9f0057] disabled:opacity-60";
+  const fieldClass = "mt-1 block min-h-12 w-full rounded-lg border bg-white px-3 text-base text-[#102a4c] disabled:bg-[#102a4c]/5";
 
   return (
     <Shell>
@@ -455,117 +341,114 @@ export default function Checkout() {
                 </p>
               </div>
 
-              <form className="space-y-4" onSubmit={(e) => e.preventDefault()} noValidate>
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void startPayment();
+                }}
+                noValidate
+              >
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-[#102a4c]">{t("Email", "ईमेल")}</label>
+                  <label htmlFor="phone" className="block text-sm font-semibold text-[#102a4c]">
+                    {t("WhatsApp / Mobile Number", "WhatsApp / मोबाईल नंबर")}
+                  </label>
                   <input
+                    ref={phoneInput}
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    required
+                    placeholder={t("e.g. 9876543210", "उदा. 9876543210")}
+                    value={phone}
+                    disabled={busy}
+                    aria-invalid={showPhoneError}
+                    aria-describedby="phone-help phone-error"
+                    onChange={(e) => setPhone(normalizeMobileInput(e.target.value))}
+                    onBlur={() => setPhoneTouched(true)}
+                    className={`${fieldClass} ${showPhoneError ? "border-red-600" : "border-[#102a4c]/40"}`}
+                  />
+                  <p id="phone-help" className="mt-1 text-sm text-[#102a4c]/75">
+                    {t("For your order record and support (no OTP needed)", "तुमच्या ऑर्डर रेकॉर्ड आणि सपोर्टसाठी (OTP लागत नाही)")}
+                  </p>
+                  <p id="phone-error" role={showPhoneError ? "alert" : undefined} className="mt-1 text-sm font-medium text-red-700">
+                    {showPhoneError &&
+                      t(
+                        "Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).",
+                        "कृपया 10 अंकी वैध भारतीय मोबाईल नंबर टाका (उदा. 9876543210).",
+                      )}
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="email" className="block text-sm font-semibold text-[#102a4c]">
+                    {t("Email Address (Optional)", "ईमेल पत्ता (ऐच्छिक)")}
+                  </label>
+                  <input
+                    ref={emailInput}
                     id="email"
+                    name="email"
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    required
                     value={email}
-                    disabled={phase !== "email" && phase !== "sending"}
+                    disabled={busy}
+                    aria-invalid={showEmailError}
+                    aria-describedby="email-help email-error"
                     onChange={(e) => setEmail(e.target.value)}
-                    className={fieldClass}
+                    onBlur={() => setEmailTouched(true)}
+                    className={`${fieldClass} ${showEmailError ? "border-red-600" : "border-[#102a4c]/40"}`}
                   />
-                  {(phase === "code" || phase === "verifying" || phase === "verified") && (
-                    <button type="button" onClick={changeEmail} disabled={pay !== "idle"} className="mt-1 text-sm text-[#102a4c] underline disabled:opacity-50">
-                      {t("Change email", "ईमेल बदला")}
-                    </button>
-                  )}
-                </div>
-
-                {phase === "email" || phase === "sending" ? (
-                  <button type="button" onClick={requestCode} disabled={!emailLooksValid || busy || cooldown > 0} className={primaryButton}>
-                    {phase === "sending"
-                      ? t("Sending code…", "कोड पाठवत आहे…")
-                      : cooldown > 0
-                        ? t(`Try again in ${cooldown}s`, `${cooldown}s नंतर पुन्हा प्रयत्न करा`)
-                        : t("Send verification code", "पडताळणी कोड पाठवा")}
-                  </button>
-                ) : null}
-
-                {(phase === "code" || phase === "verifying") && (
-                  <div className="space-y-3">
-                    <p className="rounded-lg bg-[#F2A31B]/20 p-3 text-sm font-medium text-[#102a4c]">
-                      {t(
-                        "The code will arrive in your email. Open Gmail, copy the 6-digit code and come back to this page.",
-                        "कोड तुमच्या ईमेलवर येईल. Gmail उघडा, 6 अंकी कोड कॉपी करा आणि या पानावर परत या.",
-                      )}
-                    </p>
-                    <div>
-                      <label htmlFor="otp" className="block text-sm font-medium text-[#102a4c]">{t("Verification code", "पडताळणी कोड")}</label>
-                      <input
-                        id="otp"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        pattern="[0-9]*"
-                        maxLength={6}
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        className={`${fieldClass} text-center text-xl tracking-[0.5em]`}
-                      />
-                    </div>
-                    <button type="button" onClick={submitCode} disabled={otp.length !== 6 || busy} className={primaryButton}>
-                      {phase === "verifying" ? t("Verifying…", "पडताळत आहे…") : t("Verify email", "ईमेल पडताळा")}
-                    </button>
-                    <button type="button" onClick={requestCode} disabled={cooldown > 0 || busy} className={secondaryButton}>
-                      {cooldown > 0 ? t(`Resend code in ${cooldown}s`, `${cooldown}s मध्ये कोड पुन्हा पाठवा`) : t("Resend code", "कोड पुन्हा पाठवा")}
-                    </button>
-                  </div>
-                )}
-
-                {phase === "verified" && (
-                  <p role="status" className="rounded-lg bg-green-50 p-3 font-medium text-green-900">
-                    {t("✓ Email verified: ", "✓ ईमेल पडताळला: ")}{email.trim()}
+                  <p id="email-help" className="mt-1 text-sm text-[#102a4c]/75">
+                    {t(
+                      "Write it if you also want a copy of all 6 files by email. Leave it empty if you do not.",
+                      "ईमेलवरही सर्व 6 फाइल्सची कॉपी हवी असल्यास लिहा — नसेल तर रिकामे सोडा",
+                    )}
                   </p>
-                )}
+                  <p id="email-error" role={showEmailError ? "alert" : undefined} className="mt-1 text-sm font-medium text-red-700">
+                    {showEmailError && t("Please enter a valid email address, or leave it empty.", "कृपया वैध ईमेल पत्ता टाका किंवा रिकामे सोडा.")}
+                  </p>
+                </div>
 
                 {notice && (
                   <div
                     role={notice.tone === "error" ? "alert" : "status"}
                     className={`rounded-lg p-3 text-sm ${notice.tone === "error" ? "bg-red-50 text-red-900" : "bg-[#102a4c]/5 text-[#102a4c]"}`}
                   >
-                    <p>{notice.text}</p>
-                    {notice.action === "retry-send" && (
-                      <button type="button" onClick={requestCode} disabled={busy} className="mt-2 underline">{t("Retry", "पुन्हा प्रयत्न करा")}</button>
-                    )}
-                    {notice.action === "new-code" && (
-                      <button type="button" onClick={requestCode} disabled={busy || cooldown > 0} className="mt-2 underline">
-                        {cooldown > 0 ? t(`Send a new code in ${cooldown}s`, `${cooldown}s मध्ये नवा कोड पाठवा`) : t("Send a new code", "नवा कोड पाठवा")}
-                      </button>
-                    )}
+                    {notice.text}
                   </div>
                 )}
 
-                <label className="flex items-start gap-2 text-sm text-[#102a4c]">
-                  <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 size-5 accent-[#C4006B]" />
-                  <span>
-                    {t("I accept the ", "मी ")}
-                    <a className="underline" href="/terms/">{t("Terms", "अटी")}</a>
-                    {t(" and the ", " आणि ")}
-                    <a className="underline" href="/refund-policy/">{t("refund and cancellation policy", "परतावा व रद्दीकरण धोरण")}</a>
-                    {t(".", " मान्य करतो/करते.")}
-                  </span>
-                </label>
-
-                <button type="button" disabled={!canContinue} onClick={startPayment} aria-busy={pay !== "idle"} className={primaryButton}>
+                <button type="submit" disabled={busy} aria-busy={busy} className={primaryButton}>
                   {pay === "creating"
                     ? t("Preparing secure payment…", "सुरक्षित पेमेंट तयार होत आहे…")
                     : pay === "open"
                       ? t("Payment window open…", "पेमेंट विंडो उघडी आहे…")
                       : pay === "forwarding"
                         ? t("Confirming with the store…", "स्टोअरसोबत खात्री करत आहे…")
-                        : t("Continue to payment", "पेमेंटकडे जा")}
+                        : t(`Pay ${formatPrice(state.product.pricePaise)} & Download Instantly`, `${formatPrice(state.product.pricePaise)} भरा आणि लगेच डाउनलोड करा`)}
                 </button>
+
+                <p className="text-center text-xs text-[#102a4c]/75">
+                  {t("By paying you accept the ", "पेमेंट करून तुम्ही ")}
+                  <a className="underline" href="/terms/">{t("Terms", "अटी")}</a>
+                  {t(" and the ", " आणि ")}
+                  <a className="underline" href="/refund-policy/">{t("refund and cancellation policy", "परतावा व रद्दीकरण धोरण")}</a>
+                  {t(".", " मान्य करता.")}
+                </p>
 
                 <div className="space-y-1 text-center text-sm text-[#102a4c]">
                   <p className="font-semibold">
                     {t("UPI · GPay · PhonePe · Card · Secure payment by Razorpay", "UPI · GPay · PhonePe · कार्ड · Razorpay द्वारे सुरक्षित पेमेंट")}
                   </p>
-                  <p>{t("Instant download after payment + a copy by email", "पेमेंटनंतर लगेच डाउनलोड + ईमेलवर कॉपी")}</p>
+                  <p>
+                    {t(
+                      "Instant download of 6 files after payment (Marathi + Semi-English)",
+                      "पेमेंटनंतर लगेच 6 फाइल्स डाउनलोड (मराठी + Semi-English)",
+                    )}
+                  </p>
                   <p className="text-xs text-[#102a4c]/75">
                     {t("Independent planner. Not an official Board publication.", "स्वतंत्र प्लॅनर — बोर्डाचे अधिकृत प्रकाशन नाही")}
                   </p>
@@ -573,8 +456,8 @@ export default function Checkout() {
 
                 <p className="text-xs text-[#102a4c]/65">
                   {t(
-                    "Payment is made in Razorpay's secure window. You never enter card or UPI details on this site. The server re-checks your email verification and consent before any order is created.",
-                    "पेमेंट Razorpay च्या सुरक्षित विंडोमध्ये होते. कार्ड किंवा UPI तपशील या साइटवर कधीही टाकावे लागत नाहीत. ऑर्डर तयार होण्यापूर्वी सर्व्हर तुमची ईमेल पडताळणी आणि संमती पुन्हा तपासतो.",
+                    "Payment is made in Razorpay's secure window. You never enter card or UPI details on this site.",
+                    "पेमेंट Razorpay च्या सुरक्षित विंडोमध्ये होते. कार्ड किंवा UPI तपशील या साइटवर कधीही टाकावे लागत नाहीत.",
                   )}
                 </p>
               </form>

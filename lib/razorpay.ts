@@ -2,7 +2,7 @@ import type { ApiErrorBody, CreateOrderResponse, PaymentCallbackResponse, Verify
 import { API_BASE_URL, PRODUCT_SLUG } from "@/lib/config";
 
 /**
- * Razorpay Standard Checkout (Test Mode, Phase 2B).
+ * Razorpay Standard Checkout (phone-first, no pre-payment OTP).
  *
  * - The browser never sends an amount. The Worker prices the order from D1 and returns the
  *   Razorpay order id, which is the only thing Checkout needs to charge the right amount.
@@ -14,9 +14,7 @@ import { API_BASE_URL, PRODUCT_SLUG } from "@/lib/config";
 
 export type OrderErrorCode =
   | "terms_not_accepted"
-  | "verification_invalid"
-  | "verification_expired"
-  | "verification_consumed"
+  | "invalid_request"
   | "idempotency_conflict"
   | "order_not_payable"
   | "release_unavailable"
@@ -41,9 +39,7 @@ export class OrderError extends Error {
 
 const KNOWN: ReadonlySet<string> = new Set<OrderErrorCode>([
   "terms_not_accepted",
-  "verification_invalid",
-  "verification_expired",
-  "verification_consumed",
+  "invalid_request",
   "idempotency_conflict",
   "order_not_payable",
   "release_unavailable",
@@ -90,17 +86,20 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   );
 }
 
-/** Asks the Worker to create (or, on retry with the same key, return) the order. No amount is sent. */
+/**
+ * Asks the Worker to create (or, on retry with the same key, return) the order. No amount is sent. `phone` is the normalised
+ * `+91XXXXXXXXXX`; `email` is optional and omitted when empty.
+ */
 export function createOrder(args: {
-  email: string;
-  verificationToken: string;
+  phone: string;
+  email?: string;
   acceptedTerms: boolean;
   idempotencyKey: string;
 }): Promise<CreateOrderResponse> {
   return postJson<CreateOrderResponse>("/v1/orders", {
     productSlug: PRODUCT_SLUG,
-    email: args.email,
-    emailVerificationToken: args.verificationToken,
+    phone: args.phone,
+    ...(args.email ? { email: args.email } : {}),
     acceptedTerms: args.acceptedTerms,
     idempotencyKey: args.idempotencyKey,
   });
@@ -176,9 +175,9 @@ export function openCheckout(order: CreateOrderResponse, productDescription: str
     currency: order.currency,
     name: "PHIXL",
     description: productDescription || order.productName,
-    prefill: { email: order.email },
-    readonly: { email: true },
-    theme: { color: "#4338ca" },
+    // The buyer's mobile number (always) and email (only if they gave one) are pre-filled but stay editable inside Razorpay's window.
+    prefill: { contact: order.phone, ...(order.email ? { email: order.email } : {}) },
+    theme: { color: "#C4006B" },
     modal: { confirm_close: true, ondismiss: handlers.onDismiss },
     handler: (response: RazorpaySuccess) => handlers.onReturned(response),
   });
@@ -212,7 +211,7 @@ export async function forwardCallback(orderReference: string, r: RazorpaySuccess
 
 /** What the server concluded when asked to verify the payment the browser reported. */
 export type VerifyOutcome =
-  | { kind: "paid" }
+  | { kind: "paid"; /** The long-lived recovery token for /success/?order=...&token=... (absent only if the Worker could not sign one). */ orderToken?: string }
   /** Signature valid but Razorpay has not reported the payment as captured yet (HTTP 202). Keep checking. */
   | { kind: "pending" }
   /** Razorpay says this attempt failed (HTTP 402). */
@@ -246,7 +245,7 @@ export async function verifyPayment(orderReference: string, r: RazorpaySuccess):
   }
   if (res.status === 200) {
     const body = (await res.json().catch(() => null)) as VerifyPaymentResponse | null;
-    return body?.status === "paid" ? { kind: "paid" } : { kind: "pending" };
+    return body?.status === "paid" ? { kind: "paid", ...(body.orderToken ? { orderToken: body.orderToken } : {}) } : { kind: "pending" };
   }
   if (res.status === 202) return { kind: "pending" };
   if (res.status === 402) return { kind: "failed" };

@@ -2,11 +2,11 @@
  * Phase 2B: server-side order creation and the (untrusted) payment callback.
  *
  * createOrder flow (all checks run here; nothing from the browser is trusted for money or consent):
- *   1. Look up the email verification by the HMAC of the token. It must belong to this product + email.
- *   2. If an order already exists for this idempotency key / verification, resume it (retry safety).
- *   3. Otherwise, in ONE D1 batch: insert the local order (only if the verification is still fresh and
- *      unconsumed) and mark the verification consumed. Unique indexes on idempotency_key and
- *      verification_id mean one verification can never yield two orders, even under concurrency.
+ *   1. Validate the request (schema: phone required and normalised to +91XXXXXXXXXX, email optional). There is NO pre-payment
+ *      email OTP. Abuse protection is the per-IP rate limit, the idempotency key and the strict body schema.
+ *   2. If an order already exists for this idempotency key, resume it (retry safety). Same key + different phone/email = conflict.
+ *   3. Otherwise insert the local order (a unique index on idempotency_key means one key can never yield two orders, even under
+ *      concurrency). An order without an email stores customer_email = "" (the column is NOT NULL on the live table).
  *   4. Create the Razorpay order (receipt = our order reference). Amount and currency come from D1.
  *   5. If Razorpay times out or fails, the local order is kept with razorpay_order_id NULL. A retry with
  *      the same key finds it, asks Razorpay for an order with that receipt (reconciliation), and only
@@ -15,7 +15,6 @@
  * The callback endpoint only records what the browser claims. It never marks an order paid.
  */
 import type { CreateOrderResponse, PaymentCallbackResponse, PublicProduct } from "@phixl/shared-types";
-import { LIMITS } from "./otp";
 import { RazorpayError, type RazorpayClient, type RazorpayOrder } from "./razorpay";
 import { tryConsume } from "./rateLimit";
 import { hmacHex, randomId } from "./security";
@@ -71,16 +70,16 @@ interface OrderRow {
   order_reference: string;
   product_id: string;
   customer_email: string;
+  customer_phone: string | null;
   amount_paise: number;
   currency: string;
   status: string;
   razorpay_order_id: string | null;
   idempotency_key: string | null;
-  verification_id: string | null;
 }
 
 const ORDER_COLUMNS =
-  "id, order_reference, product_id, customer_email, amount_paise, currency, status, razorpay_order_id, idempotency_key, verification_id";
+  "id, order_reference, product_id, customer_email, customer_phone, amount_paise, currency, status, razorpay_order_id, idempotency_key";
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -94,8 +93,10 @@ export const hashIpFor = (secret: string, ip: string) => hmacHex(secret, `ip:${i
 
 export interface CreateOrderArgs {
   product: PublicProduct;
+  /** Normalised `+91XXXXXXXXXX`. Required. */
+  phone: string;
+  /** Trimmed and lower-cased; "" when the buyer gave none. */
   email: string;
-  verificationToken: string;
   idempotencyKey: string;
   origin: string | null;
   ipHash: string;
@@ -106,7 +107,7 @@ export async function createOrder(
   args: CreateOrderArgs,
 ): Promise<{ ok: true; checkout: CreateOrderResponse } | Failure> {
   const { db, now } = ctx;
-  const { product, email } = args;
+  const { product, email, phone } = args;
 
   const limit = await tryConsume(db, "order_create_ip", args.ipHash, ORDER_LIMITS.createPerIp.limit, ORDER_LIMITS.createPerIp.windowMs, now);
   if (!limit.ok) {
@@ -116,40 +117,12 @@ export async function createOrder(
     });
   }
 
-  const tokenHash = await hmacHex(ctx.secret, `vtoken:${args.verificationToken}`);
-  const v = await db
-    .prepare(
-      `SELECT id, product_id, email, verified_at, consumed_at, invalidated_at
-       FROM email_verifications WHERE verification_token_hash = ?`,
-    )
-    .bind(tokenHash)
-    .first<{
-      id: string;
-      product_id: string;
-      email: string;
-      verified_at: string | null;
-      consumed_at: string | null;
-      invalidated_at: string | null;
-    }>();
-  // One message for unknown token, wrong product and wrong email so nothing is revealed.
-  if (!v || v.product_id !== product.id || v.email !== email || !v.verified_at) {
-    return fail(400, "verification_invalid", "Please verify your email again.");
-  }
-
-  const existing = await findExisting(db, args.idempotencyKey, v.id);
-  if (existing) return resume(ctx, product, email, existing, v.id, args.idempotencyKey);
-
-  if (v.invalidated_at) return fail(400, "verification_invalid", "Please verify your email again.");
-  if (v.consumed_at) {
-    return fail(409, "verification_consumed", "This email verification was already used. Please verify your email again.");
-  }
-  const freshAfter = new Date(now.getTime() - LIMITS.verificationTtlMs).toISOString();
-  if (v.verified_at <= freshAfter) {
-    return fail(410, "verification_expired", "Your email verification expired. Please verify your email again.");
-  }
+  // Retry safety: the same idempotency key always returns the same order (the unique index makes this hold under concurrency too).
+  const existing = await findExisting(db, args.idempotencyKey);
+  if (existing) return resume(ctx, product, args, existing);
 
   // The order is pinned to the exact release being sold: the current release, and only if it is published.
-  // A draft release is never sold. Checked before anything is written, so the verification is not consumed.
+  // A draft release is never sold. Checked before anything is written.
   const release = await db
     .prepare("SELECT id, version FROM product_releases WHERE product_id = ? AND is_current = 1 AND status = 'published'")
     .bind(product.id)
@@ -162,61 +135,41 @@ export async function createOrder(
   const reference = newOrderReference();
   const iso = now.toISOString();
   const statusToken = await deriveStatusToken(ctx.secret, id);
-  let batch;
   try {
-    batch = await db.batch([
-      db
-        .prepare(
-          `INSERT INTO orders (id, order_reference, product_id, product_slug, release_version, customer_email,
-                               amount_paise, currency, status, source_origin, idempotency_key, verification_id,
-                               consent_accepted_at, consent_policy_version, created_at, updated_at,
-                               product_release_id, status_token_hash, status_token_expires_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'INR', 'created', ?8, ?9, v.id, ?10, ?11, ?10, ?10, ?14, ?15, ?16
-           FROM email_verifications v
-           WHERE v.id = ?12 AND v.product_id = ?3 AND v.email = ?6
-             AND v.verified_at IS NOT NULL AND v.verified_at > ?13
-             AND v.consumed_at IS NULL AND v.invalidated_at IS NULL`,
-        )
-        .bind(
-          id,
-          reference,
-          product.id,
-          product.slug,
-          release.version,
-          email,
-          product.pricePaise, // from D1, never from the request
-          args.origin,
-          args.idempotencyKey,
-          iso,
-          POLICY_VERSION,
-          v.id,
-          freshAfter,
-          release.id,
-          await statusTokenHash(ctx.secret, statusToken),
-          new Date(now.getTime() + STATUS_TOKEN_TTL_MS).toISOString(),
-        ),
-      db
-        .prepare(
-          `UPDATE email_verifications SET consumed_at = ?1
-           WHERE id = ?2 AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM orders WHERE verification_id = ?2)`,
-        )
-        .bind(iso, v.id),
-    ]);
+    await db
+      .prepare(
+        `INSERT INTO orders (id, order_reference, product_id, product_slug, release_version, customer_email, customer_phone,
+                             amount_paise, currency, status, source_origin, idempotency_key,
+                             consent_accepted_at, consent_policy_version, created_at, updated_at,
+                             product_release_id, status_token_hash, status_token_expires_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'INR', 'created', ?9, ?10, ?11, ?12, ?11, ?11, ?13, ?14, ?15)`,
+      )
+      .bind(
+        id,
+        reference,
+        product.id,
+        product.slug,
+        release.version,
+        email, // "" when the buyer gave no email
+        phone,
+        product.pricePaise, // from D1, never from the request
+        args.origin,
+        args.idempotencyKey,
+        iso,
+        POLICY_VERSION,
+        release.id,
+        await statusTokenHash(ctx.secret, statusToken),
+        new Date(now.getTime() + STATUS_TOKEN_TTL_MS).toISOString(),
+      )
+      .run();
   } catch (err) {
-    // A unique index fired: a concurrent request with the same key or verification won.
+    // The unique index on idempotency_key fired: a concurrent request with the same key won.
     if (/UNIQUE/i.test(String((err as Error)?.message))) {
-      const winner = await findExisting(db, args.idempotencyKey, v.id);
-      if (winner) return resume(ctx, product, email, winner, v.id, args.idempotencyKey);
+      const winner = await findExisting(db, args.idempotencyKey);
+      if (winner) return resume(ctx, product, args, winner);
       return fail(409, "idempotency_conflict", "This request key was already used for a different order.");
     }
     throw err;
-  }
-
-  if (batch[0].meta.changes !== 1) {
-    // Lost a race without a unique violation (verification consumed in between).
-    const winner = await findExisting(db, args.idempotencyKey, v.id);
-    if (winner) return resume(ctx, product, email, winner, v.id, args.idempotencyKey);
-    return fail(409, "verification_consumed", "This email verification was already used. Please verify your email again.");
   }
 
   const order = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(id).first<OrderRow>();
@@ -224,23 +177,23 @@ export async function createOrder(
   return completeRazorpayOrder(ctx, product, order, false, statusToken);
 }
 
-function findExisting(db: D1Database, key: string, verificationId: string): Promise<OrderRow | null> {
-  return db
-    .prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE idempotency_key = ?1 OR verification_id = ?2 LIMIT 1`)
-    .bind(key, verificationId)
-    .first<OrderRow>();
+function findExisting(db: D1Database, key: string): Promise<OrderRow | null> {
+  return db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE idempotency_key = ?1 LIMIT 1`).bind(key).first<OrderRow>();
 }
 
-/** A retry. The order must belong to this exact key + verification + email, otherwise it is a conflict. */
+/** A retry. The order must belong to this exact key, product, phone and email, otherwise it is a conflict. */
 async function resume(
   ctx: OrderContext,
   product: PublicProduct,
-  email: string,
+  args: CreateOrderArgs,
   order: OrderRow,
-  verificationId: string,
-  key: string,
 ): Promise<{ ok: true; checkout: CreateOrderResponse } | Failure> {
-  if (order.idempotency_key !== key || order.verification_id !== verificationId || order.product_id !== product.id || order.customer_email !== email) {
+  if (
+    order.idempotency_key !== args.idempotencyKey ||
+    order.product_id !== product.id ||
+    (order.customer_email ?? "") !== args.email ||
+    (order.customer_phone ?? "") !== args.phone
+  ) {
     return fail(409, "idempotency_conflict", "This request key was already used for a different order.");
   }
   if (order.status !== "created") {
@@ -263,7 +216,6 @@ async function refreshStatusToken(ctx: OrderContext, orderId: string): Promise<s
     .run();
   return token;
 }
-
 function toCheckout(ctx: OrderContext, product: PublicProduct, order: OrderRow, razorpayOrderId: string, statusToken: string): CreateOrderResponse {
   // Public information only: no secret, no internal ids, no verification data.
   return {
@@ -273,7 +225,8 @@ function toCheckout(ctx: OrderContext, product: PublicProduct, order: OrderRow, 
     amountPaise: order.amount_paise,
     currency: "INR",
     productName: product.name,
-    email: order.customer_email,
+    email: order.customer_email ?? "",
+    phone: order.customer_phone ?? "",
     statusToken,
   };
 }
@@ -303,7 +256,12 @@ async function completeRazorpayOrder(
       ro = await ctx.razorpay.createOrder({
         amountPaise: order.amount_paise,
         receipt: order.order_reference,
-        notes: { order_reference: order.order_reference, product_slug: product.slug },
+        notes: {
+          order_reference: order.order_reference,
+          product_slug: product.slug,
+          ...(order.customer_phone ? { phone: order.customer_phone } : {}),
+          ...(order.customer_email ? { email: order.customer_email } : {}),
+        },
       });
     }
   } catch (err) {

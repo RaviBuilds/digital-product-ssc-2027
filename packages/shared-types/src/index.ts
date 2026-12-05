@@ -155,7 +155,8 @@ export interface DownloadLink {
 
 /**
  * GET /v1/orders/:orderReference/status. Authorised by `Authorization: Bearer <order status token>`; the order
- * reference alone is never enough. It never contains the customer's email, internal ids, payment secrets or raw provider data.
+ * reference alone is never enough. It never contains internal ids, payment secrets or raw provider data. The buyer's own email and
+ * phone are returned, but only to a holder of a valid token for that order.
  */
 export interface OrderStatusResponse {
   orderReference: string;
@@ -166,7 +167,20 @@ export interface OrderStatusResponse {
   terminal: boolean;
   /** Suggested wait before the next poll when `terminal` is false. */
   pollAfterSeconds?: number;
+  /** Present only when the buyer gave an email. */
   email?: { status: EmailDeliveryStatus };
+  /** Buyer details, returned only to the holder of a valid status or recovery token. "" when not provided. */
+  customerEmail?: string;
+  customerPhone?: string;
+  amountPaise?: number;
+  currency?: string;
+  /** Release version the order is pinned to, for example "v1.3". */
+  release?: string;
+  /**
+   * Long-lived signed recovery token (valid to 2027-03-31). Present once the order is paid. Build the permanent link as
+   * /success/?order=<orderReference>&token=<orderToken>. Opening it mints fresh download links on every visit.
+   */
+  orderToken?: string;
   /** Present only for `fulfilment_ready`. */
   downloads?: DownloadLink[];
   downloadsExpireAt?: string;
@@ -202,7 +216,10 @@ export interface CreateOrderResponse {
   amountPaise: number;
   currency: CurrencyCode;
   productName: string;
+  /** "" when the buyer gave no email. */
   email: string;
+  /** Normalised `+91XXXXXXXXXX`. Used for the Razorpay Checkout prefill. */
+  phone: string;
   /**
    * Random capability token for GET /v1/orders/:reference/status. Short lived; the server stores only its hash.
    * Keep it in memory or sessionStorage, never in a URL query string.
@@ -227,4 +244,6 @@ export interface VerifyPaymentResponse {
   orderReference: string;
   status: "paid" | "pending";
   paymentStatus: string;
+  /** Present only when `status` is "paid": the long-lived signed recovery token for /success/?order=<reference>&token=<orderToken>. */
+  orderToken?: string;
 }

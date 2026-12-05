@@ -1,21 +1,29 @@
 import type { ApiErrorBody, OrderStatusResponse } from "@phixl/shared-types";
 import { API_BASE_URL } from "@/lib/config";
+import { HANDOFF_KEY } from "@/lib/handoff";
+import { getSavedOrderSnapshot } from "@/lib/savedOrder";
 
 /**
  * Order status client (Phase 2D).
  *
- * The status token is a capability: whoever holds it can read this one order's status and its download links. It is
- * kept in sessionStorage (this tab only, cleared when the tab closes) and passed in an Authorization header. It is never
- * put in a query string, so it does not reach server logs, analytics or the Referer header.
+ * The token is a capability: whoever holds it can read this one order's status and its download links. It is either the 24 hour
+ * status token from order creation, or the long-lived recovery token (valid to 2027-03-31) from the permanent link
+ * /success/?order=<ref>&token=<recovery token>. It is kept in sessionStorage (this tab only) and passed in an Authorization header.
+ * The permanent link carries the recovery token in its query string on purpose (the buyer saves that link). To keep it out of
+ * analytics and Referer headers, an inline script in the page head (see lib/handoff.ts) moves it into sessionStorage and removes it
+ * from the address bar before any tag loads; adoptHandoffSession() below picks it up.
  * The Razorpay payment id and signature are stored too, only so this page can ask the server to verify again if the first
  * attempt could not be completed. The signature proves nothing by itself; the server still checks with Razorpay.
  */
 
 export interface OrderSession {
   orderReference: string;
+  /** The bearer token: the 24 hour status token, or the long-lived recovery token. */
   statusToken: string;
   /** Order amount from order creation, used only for the ad Purchase event. Absent for sessions adopted without it. */
   amountPaise?: number;
+  /** True only when this tab just completed the purchase at checkout. A revisit (saved link, restored order) is never fresh, so it never sends a Purchase ad event. */
+  fresh?: boolean;
   /** Present only until the server has confirmed the payment. */
   payment?: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 }
@@ -75,26 +83,95 @@ export function loadOrderSession(): OrderSession | null {
 
 export function clearPaymentProof(): void {
   const s = loadOrderSession();
-  if (s?.payment) saveOrderSession({ orderReference: s.orderReference, statusToken: s.statusToken, amountPaise: s.amountPaise });
+  if (s?.payment) saveOrderSession({ orderReference: s.orderReference, statusToken: s.statusToken, amountPaise: s.amountPaise, fresh: s.fresh });
 }
 
-/** Reads `#ref=...&t=...` (the hand-off from checkout), stores it, and removes it from the address bar. */
-export function adoptFragmentSession(): void {
-  if (typeof window === "undefined" || !window.location.hash) return;
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  const orderReference = params.get("ref");
-  const statusToken = params.get("t");
-  if (!orderReference || !statusToken) return;
+/** True once the first adoption pass has run, so the page does not flash "no order found" before it has looked in every place. */
+let adoptionDone = false;
+const adoptionListeners = new Set<() => void>();
+export const subscribeAdoption = (cb: () => void): (() => void) => {
+  adoptionListeners.add(cb);
+  return () => void adoptionListeners.delete(cb);
+};
+export const getAdoptionSnapshot = (): boolean => adoptionDone;
+
+const REF = /^PHX-[0-9A-Z]{20}$/;
+const BEARER = /^[A-Za-z0-9_.-]{20,200}$/;
+
+function mergeSession(orderReference: string, statusToken: string): void {
   const existing = loadOrderSession();
   const same = existing?.orderReference === orderReference ? existing : null;
   saveOrderSession({
     orderReference,
     statusToken,
     ...(same?.amountPaise != null ? { amountPaise: same.amountPaise } : {}),
+    ...(same?.fresh ? { fresh: true } : {}),
     ...(same?.payment ? { payment: same.payment } : {}),
   });
-  window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
+
+/**
+ * The permanent link /success/?order=<ref>&token=<recovery token>. The inline head script has normally already moved it into
+ * sessionStorage and cleaned the address bar; this also handles the query string directly (client-side navigation, or the script
+ * not having run) and cleans it. Returns true when a link was adopted.
+ */
+export function adoptHandoffSession(): boolean {
+  if (typeof window === "undefined") return false;
+  let orderReference: string | null = null;
+  let token: string | null = null;
+  try {
+    const raw = window.sessionStorage.getItem(HANDOFF_KEY);
+    if (raw) {
+      window.sessionStorage.removeItem(HANDOFF_KEY);
+      const h = JSON.parse(raw) as { o?: string; t?: string };
+      orderReference = h.o ?? null;
+      token = h.t ?? null;
+    }
+  } catch {
+    // ignore: fall through to the query string
+  }
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("order") || params.has("token")) {
+    orderReference ??= params.get("order");
+    token ??= params.get("token");
+    params.delete("order");
+    params.delete("token");
+    const q = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : "") + window.location.hash);
+  }
+  if (!orderReference || !token || !REF.test(orderReference) || !BEARER.test(token)) return false;
+  mergeSession(orderReference, token);
+  return true;
+}
+
+/** Reads `#ref=...&t=...` (the hand-off from checkout when the order is not confirmed yet), stores it, and removes it from the address bar. */
+export function adoptFragmentSession(): boolean {
+  if (typeof window === "undefined" || !window.location.hash) return false;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const orderReference = params.get("ref");
+  const statusToken = params.get("t");
+  if (!orderReference || !statusToken) return false;
+  mergeSession(orderReference, statusToken);
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  return true;
+}
+
+/** Nothing in the URL and nothing in this tab: fall back to the order remembered in this browser (localStorage). */
+function adoptSavedOrder(): boolean {
+  if (loadOrderSession()) return false;
+  const saved = getSavedOrderSnapshot();
+  if (!saved) return false;
+  saveOrderSession({ orderReference: saved.orderRef, statusToken: saved.orderToken });
+  return true;
+}
+
+/** One pass, in priority order: the permanent link, the checkout hand-off, this tab's session, the browser's saved order. */
+export function adoptSession(): void {
+  if (!adoptHandoffSession() && !adoptFragmentSession()) adoptSavedOrder();
+  adoptionDone = true;
+  adoptionListeners.forEach((l) => l());
+}
+
 export type StatusFetch =
   | { kind: "ok"; status: OrderStatusResponse }
   /** The order or token is unknown or expired. Not retryable. */

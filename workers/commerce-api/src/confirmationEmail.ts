@@ -159,6 +159,8 @@ export interface ConfirmationInput {
   /** Downloads allowed for EACH file. */
   maxDownloads: number;
   config: ProductEmailConfig;
+  /** Permanent "open all my files" link (https://<product domain>/success/?order=<ref>&token=<recovery token>). Omitted if unavailable. */
+  recoveryUrl?: string;
 }
 
 /** Marathi month names, Latin digits (familiar to most readers). */
@@ -182,6 +184,9 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
   const linkNote = "खालील Download link वापरा";
   const sizeNote = "ईमेलच्या size मर्यादेमुळे काही फाइल्स attach केलेल्या नाहीत. त्या खालील Download links वरून घ्या.";
   const linksNote = `हे links फक्त तुमच्या ऑर्डरसाठी आहेत. ते ${expires} पर्यंत चालतील आणि प्रत्येक फाइल जास्तीत जास्त ${i.maxDownloads} वेळा download करता येईल. कृपया हे links इतरांना देऊ नका.`;
+  const fileCount = i.assets.length;
+  const recoveryTitle = `सर्व ${fileCount} फाइल्स एका टॅपमध्ये पुन्हा उघडा`;
+  const recoveryNote = "वरील Download links ची मुदत संपली तरी ही कायमची लिंक 31 मार्च 2027 पर्यंत चालेल. ही ईमेल जपून ठेवा आणि लिंक इतरांना देऊ नका.";
   const supportNote = (s: string) => `मदत हवी असल्यास ${s} वर लिहा आणि तुमचा Order Reference ${i.orderReference} सोबत द्या.`;
 
   const groups = groupByEdition(i.assets);
@@ -211,6 +216,7 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
     `Amount: ${amount}`,
     ...(purchased ? [`Purchase Date: ${purchased}`] : []),
     "",
+    ...(i.recoveryUrl ? [`${recoveryTitle}:`, i.recoveryUrl, recoveryNote, ""] : []),
     "तुमच्या फाइल्स (Download Links):",
     ...(groups
       ? groups.flatMap((g) => ["", `${g.heading} - ${g.items.length} फाइल्स`, ...g.items.flatMap(textLine)])
@@ -245,6 +251,10 @@ export function buildConfirmationEmail(i: ConfirmationInput): { subject: string;
           ["Amount", amount],
           ["Purchase Date", purchased],
         ])}</table>
+        ${i.recoveryUrl ? `<div style="margin:0 0 16px;padding:16px;border:2px solid #C4006B;border-radius:8px;background:#fff8ec;text-align:center;">
+          <a href="${esc(i.recoveryUrl)}" style="display:inline-block;background:#C4006B;color:#ffffff;text-decoration:none;padding:14px 20px;border-radius:8px;font-size:16px;font-weight:700;">${esc(recoveryTitle)}</a>
+          <p style="margin:10px 0 0;font-size:13px;color:#4b5563;">${esc(recoveryNote)}</p>
+        </div>` : ""}
         <p style="margin:0 0 8px;font-weight:700;">तुमच्या फाइल्स (Download Links)</p>
         ${assetsHtml}
         ${anyNotAttached ? `<p style="margin:0 0 12px;font-size:14px;color:#6b7280;">${esc(sizeNote)}</p>` : ""}
