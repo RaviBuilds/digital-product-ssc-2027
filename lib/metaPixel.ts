@@ -43,7 +43,7 @@ export function trackCustomPixel(event: string, params?: Record<string, unknown>
 }
 
 const PRODUCT_FIELDS = {
-  content_name: "SSC 2027 Marathi Study Planner",
+  content_name: "SSC 2027 Study Planner: Marathi & Semi-English",
   content_ids: ["ssc-2027"],
   content_type: "product",
   currency: "INR",

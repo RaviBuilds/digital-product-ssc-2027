@@ -62,6 +62,8 @@ export function Hero() {
               width={COVER_IMAGE.width}
               height={COVER_IMAGE.height}
               decoding="async"
+              loading="lazy"
+              fetchPriority="low"
               className="pointer-events-none absolute -left-24 bottom-20 hidden w-40 -rotate-[7deg] rounded-[3px] shadow-photo ring-1 ring-ink-900/10 lg:block xl:-left-28 xl:w-44"
             />
             <p aria-hidden className="absolute -left-44 top-16 hidden w-40 -rotate-[5deg] font-hand text-lg leading-snug text-ink-900/70 xl:block">

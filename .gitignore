@@ -10,6 +10,10 @@
 !.yarn/releases
 !.yarn/versions
 
+# Local reference workspace & ad exports (never commit or deploy)
+Digital Products/
+PHIXL-SSC-Store---INR-Campaigns-*.csv
+
 # testing
 /coverage
 

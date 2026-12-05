@@ -14,6 +14,8 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-jakarta",
   display: "swap",
+  // The landing page uses its own fonts (components/landing/fonts.ts). These load on demand for checkout, policy and guide pages.
+  preload: false,
 });
 
 const devanagari = Noto_Sans_Devanagari({
@@ -21,6 +23,7 @@ const devanagari = Noto_Sans_Devanagari({
   weight: ["400", "500", "600", "700"],
   variable: "--font-deva",
   display: "swap",
+  preload: false,
 });
 
 const description =
