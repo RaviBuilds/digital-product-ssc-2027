@@ -200,6 +200,33 @@ describe("email content helpers", () => {
     expect(m.html).toContain("A &amp; &quot;B&quot;");
   });
 
+  const bundleAsset = (slug: string, label: string) => ({ slug, label, fileName: `${slug}.pdf`, contentType: "application/pdf", url: `https://api.phixl.online/v1/download/x/${slug}`, attached: false });
+  const emailBase = {
+    productName: "P", orderReference: REF, amountPaise: 9900, currency: "INR", paidAt: null, linksExpireAt: "2030-01-04T00:00:00.000Z", maxDownloads: 10,
+    config: { fromAddress: "o@x.example", replyTo: "", supportEmail: "", subjectPrefix: "P" },
+  };
+
+  it("groups a 6-file bundle into a Marathi Medium section and a Semi-English section, in order", () => {
+    const slugs = ["a4", "phone", "html", "a4-semi", "phone-semi", "html-semi"];
+    const m = buildConfirmationEmail({ ...emailBase, assets: slugs.map((s) => bundleAsset(s, s)) });
+    for (const body of [m.html, m.text]) {
+      const mr = body.indexOf("मराठी माध्यम (Marathi Medium)");
+      const semi = body.indexOf("Semi-English (Maths & Science in English)".replace("&", body === m.html ? "&amp;" : "&"));
+      expect(mr).toBeGreaterThan(-1);
+      expect(semi).toBeGreaterThan(mr);
+      // each file sits under its own heading
+      expect(body.indexOf("/a4-semi")).toBeGreaterThan(semi);
+      expect(body.indexOf("/html\"") === -1 ? body.indexOf("/html\n") : body.indexOf("/html\"")).toBeLessThan(semi);
+    }
+    expect(slugs.every((s) => m.text.includes(`/${s}`))).toBe(true);
+  });
+
+  it("keeps the flat list for releases without Semi-English files (v1.1 / v1.2 orders)", () => {
+    const m = buildConfirmationEmail({ ...emailBase, assets: ["a4", "phone", "html"].map((s) => bundleAsset(s, s)) });
+    expect(m.html).not.toContain("Marathi Medium");
+    expect(m.text).not.toContain("Semi-English");
+  });
+
   it("Content-Disposition cannot be split or injected through a file name", () => {
     const h = contentDisposition('evil"\r\nSet-Cookie: x=1.pdf');
     expect(h).not.toMatch(/[\r\n]/);

@@ -58,3 +58,6 @@ next-env.d.ts
 
 # Original, full-size marketing media. Web copies live in public/media.
 /media-source/
+
+# Local ad creatives (not deployed with the site)
+/marketing-assets/

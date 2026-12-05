@@ -21,10 +21,10 @@ const body = await res.json();
 check("GET /v1/products/ssc-2027 returns 200", res.status === 200, String(res.status));
 check("amount is 9900 paise", body.pricePaise === 9900, String(body.pricePaise));
 check("currency is INR", body.currency === "INR", body.currency);
-check("current release is v1.1", body.currentRelease === "v1.1", body.currentRelease);
+check("current release is v1.3", body.currentRelease === "v1.3", body.currentRelease);
 check(
-  "exposes two assets (a4, phone)",
-  JSON.stringify(body.assets?.map((a) => a.slug)) === JSON.stringify(["a4", "phone"]),
+  "exposes six assets (3 Marathi + 3 Semi-English)",
+  JSON.stringify(body.assets?.map((a) => a.slug)) === JSON.stringify(["a4", "phone", "html", "a4-semi", "phone-semi", "html-semi"]),
 );
 check("no storage keys in response", !/r2_key|storageFile|products\/ssc-2027\//.test(JSON.stringify(body)));
 check("CORS allows localhost:3000 in dev", res.headers.get("access-control-allow-origin") === "http://localhost:3000");

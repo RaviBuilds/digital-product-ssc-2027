@@ -46,6 +46,10 @@ export function GuideCta({
   secondary?: { href: string; label: string; position?: CtaPosition };
 }) {
   const label = showPrice ? `${button} · ${formatPrice(PRODUCT.pricePaise)}` : button;
+  const editionLine =
+    lang === "mr"
+      ? `मराठी आणि Semi-English दोन्ही आवृत्त्या समाविष्ट · ${formatPrice(PRODUCT.pricePaise)}`
+      : `Marathi & Semi-English editions included · ${formatPrice(PRODUCT.pricePaise)}`;
   const dark = position === "bottom";
   return (
     <section
@@ -54,6 +58,7 @@ export function GuideCta({
     >
       <p className={`font-display text-[1.45rem] font-semibold leading-snug text-balance sm:text-[1.75rem] ${dark ? "text-cream" : "text-ink-900"}`}>{heading}</p>
       <p className={`mt-2 max-w-[60ch] text-[1.0625rem] leading-relaxed ${dark ? "text-cream/85" : "text-ink"}`}>{body}</p>
+      <p className={`mt-2 text-[0.9375rem] font-bold ${dark ? "text-marigold" : "text-teal"}`}>{editionLine}</p>
       {note && <p className={`mt-2 text-[0.9375rem] font-semibold ${dark ? "text-marigold" : "text-saffron-deep"}`}>{note}</p>}
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Link

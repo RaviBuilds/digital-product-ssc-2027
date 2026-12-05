@@ -41,7 +41,7 @@ Product facts used throughout come from the repository (`components/landing/cont
 <meta name="description" content="Day-by-day SSC 2027 Marathi medium ...">
 <meta property="og:title" content="दहावी 2027 अभ्यास प्लॅनर | SSC 2027 Marathi Study Planner">
 <meta property="og:url" content="https://ssc.phixl.online/">           inherited by EVERY page (set in root layout)
-<meta property="og:image" content="https://ssc.phixl.online/cover-laptop.webp"> 2752x1536 WebP
+<meta property="og:image" content="https://ssc.phixl.online/<previous desktop cover, replaced in v1.3>"> 2752x1536 WebP
 NO <link rel="canonical">
 NO application/ld+json
 NO robots meta (all pages indexable, including /checkout/ and /success/)
@@ -76,7 +76,7 @@ NO robots meta (all pages indexable, including /checkout/ and /success/)
 ### A.5 Other observations (out of SEO scope, for the owner)
 
 - `release-files/ssc-2027/v1.2/` exists while the catalog says `currentRelease: "v1.1"` and page previews show "आवृत्ती 1.1".
-- `public/ssc-2027-study-planner-cover.jpg` and `public/ssc-2027-study-planner.png` are untracked in git. The implementing agent must not delete or commit them without asking.
+- Two older untracked cover images were in `public/` when this blueprint was written. They were superseded in v1.3 and moved out of `public/` to the git-ignored `marketing-assets/archive/`.
 - The product is a **52-page** planner in which **16 pages** (17 for the Custom Path) are marked छापा for printing. Page copy must say this, not "16-page planner".
 
 ---
@@ -483,7 +483,7 @@ Serialize with `JSON.stringify(data).replace(/</g, "\\u003c")` (Next.js JSON-LD 
 { "@type": "Product", "@id": "https://ssc.phixl.online/#product",
   "name": "SSC 2027 Marathi Study Planner (दहावी 2027 अभ्यास प्लॅनर)",
   "description": "<hub meta description>",
-  "image": ["https://ssc.phixl.online/og/ssc-2027-planner-1200x630.jpg", "https://ssc.phixl.online/media/planner-cover.webp"],
+  "image": ["https://ssc.phixl.online/og/ssc-2027-planner-1200x630.jpg", "https://ssc.phixl.online/media/<portrait cover>.webp"],
   "sku": "ssc-2027", "brand": { "@type": "Brand", "name": "PHIXL" },
   "offers": { "@type": "Offer", "url": "https://ssc.phixl.online/", "price": "99", "priceCurrency": "INR",
     "availability": "https://schema.org/InStock", "seller": { "@id": "https://ssc.phixl.online/#org" },
@@ -639,14 +639,14 @@ export function trackCustomPixel(event: string, params?: Record<string, unknown>
 **Ground rules**
 - Read before coding (Next.js 16 differs from older versions; see `AGENTS.md`): `node_modules/next/dist/docs/01-app/01-getting-started/14-metadata-and-og-images.md`, `.../03-api-reference/04-functions/generate-metadata.md` (sections `alternates`, `robots`, `verification`, "Merging"), `.../03-api-reference/03-file-conventions/01-metadata/sitemap.md`, `robots.md`, `.../02-guides/json-ld.md`, `.../02-guides/static-exports.md`.
 - Do not change the Worker, checkout logic, payment code, product catalog prices or `PRODUCT.seo`.
-- Do not touch the untracked `public/ssc-2027-study-planner-cover.jpg` and `public/ssc-2027-study-planner.png`.
+- (Historical) Two older untracked cover images were left alone in Phase 1; v1.3 archived them under `marketing-assets/archive/`.
 - Do not deploy. Deployment is the owner's step (E14).
 - Use existing Tailwind tokens (`ink-900`, `cream`, `rani`, `marigold`, `teal`, `saffron-*`) and fonts (`homeFontVariables`, `font-display`, `font-body`). Minimum body text 17px for older readers.
 
 **E1. Branch.** `git checkout -b seo-guides-2027`.
 
 **E2. SEO data and helpers (new files)**
-- `lib/seo/routes.ts`: `SITE_URL = "https://" + PRODUCT.domain`; `OG_IMAGE` (`/og/ssc-2027-planner-1200x630.jpg`, 1200×630, with fallback to `/cover-laptop.webp` 2752×1536 if the JPG is not present yet); `ROUTES` array with `{ path, title, description, h1, shortName, lang: "en" | "mr", published, modified, inSitemap }` for `/`, the five spokes and the three policy pages. Titles and descriptions exactly as in Section C.
+- `lib/seo/routes.ts`: `SITE_URL = "https://" + PRODUCT.domain`; `OG_IMAGE` (`/og/ssc-2027-planner-1200x630.jpg`, 1200×630, with fallback to the 2752×1536 desktop cover WebP if the JPG is not present yet); `ROUTES` array with `{ path, title, description, h1, shortName, lang: "en" | "mr", published, modified, inSitemap }` for `/`, the five spokes and the three policy pages. Titles and descriptions exactly as in Section C.
 - `lib/seo/examSchedule.ts`: `EXAM_SCHEDULE` rows from C.0 (ISO date, weekday EN/MR, paper EN/MR, shift); `PRACTICALS = { start: "2027-01-28", end: "2027-02-13" }`; `SHIFTS`; `TIMETABLE_SOURCE = { released: "2026-11-07", url: "https://mahahsscboard.in" }`; `PATH_PAPERS` for A/B/C; `gapDays(path)` returning per-day rows and totals. Add a dev assertion that totals are A=20, B=20, C=19 and that the gaps after Marathi and before Algebra match `PATHS[].gapSummary` in `content.ts`.
 - `lib/seo/schema.ts`: `organizationNode()`, `websiteNode()`, `productNode()`, `articleNode(route)`, `breadcrumbNode(route)`, `faqNode(items)`, `graph(...nodes)`.
 - `components/seo/JsonLd.tsx`: renders `<script type="application/ld+json">` with `JSON.stringify(data).replace(/</g, "\\u003c")`.

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BuyButton } from "./BuyButton";
 import { useT } from "./i18n";
 import { useLivePrice } from "./ProductContext";
+import { COVER_IMAGE, IMAGE_ALT } from "@/lib/seo/images";
 
 /** Mobile-only bar that slides in after the hero Buy button has scrolled out above the viewport. */
 export function StickyBuyBar() {
@@ -33,15 +34,15 @@ export function StickyBuyBar() {
       <div className="mx-auto flex max-w-md items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/media/planner-cover.webp"
-          alt=""
-          width={900}
-          height={1086}
+          src={COVER_IMAGE.src}
+          alt={IMAGE_ALT.cover}
+          width={COVER_IMAGE.width}
+          height={COVER_IMAGE.height}
           loading="lazy"
           className="h-12 w-10 shrink-0 rounded-[2px] object-cover shadow-sheet ring-1 ring-ink-900/10"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[0.9375rem] font-bold leading-tight text-ink-900">{t("SSC 2027 Planner", "दहावी 2027 प्लॅनर")}</p>
+          <p className="truncate text-[0.9375rem] font-bold leading-tight text-ink-900">{t("SSC 2027 Planner · Marathi + Semi-English", "दहावी 2027 प्लॅनर · मराठी + Semi-English")}</p>
           <p className="text-[0.8125rem] font-semibold leading-tight text-ink/65">
             {price ? `${price} · ${t("one-time", "एकदाच")}` : t("One-time payment", "एकदाच पेमेंट")}
           </p>

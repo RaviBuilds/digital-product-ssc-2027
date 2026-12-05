@@ -26,6 +26,8 @@ export interface RouteDef {
 }
 
 const PUBLISHED = "2026-12-05";
+/** Last content change of the home page and the five guides (v1.3: Marathi + Semi-English bundle). Feeds sitemap lastmod and Article dateModified. */
+const MODIFIED = "2026-12-05";
 
 export const GUIDE_PATHS = {
   timeTable: "/maharashtra-ssc-board-time-table-2027/",
@@ -38,15 +40,15 @@ export const GUIDE_PATHS = {
 export const ROUTES: readonly RouteDef[] = [
   {
     path: "/",
-    title: "दहावी 2027 अभ्यास प्लॅनर ₹99 | SSC Marathi Medium Planner",
+    title: "दहावी 2027 अभ्यास प्लॅनर ₹99 | मराठी + Semi-English",
     description:
-      "SSC 2027 मराठी माध्यम दिवसावार अभ्यास प्लॅनर: रोज 45 मिनिटांची सत्रे, फक्त 16 पाने प्रिंट, बोर्ड वेळापत्रकानुसार नियोजन. ₹99, लगेच डाउनलोड.",
+      "SSC 2027 प्लॅनर: मराठी माध्यम + Semi-English माध्यम, दोन्ही आवृत्त्या एकाच ₹99 मध्ये. 52 पाने, फक्त 16 प्रिंट, रोज 45 मिनिटे. लगेच डाउनलोड.",
     h1: "रोजचा अभ्यास आता ठरलेला.",
     shortName: "Home",
     lang: "mr",
     kind: "home",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {
@@ -59,7 +61,7 @@ export const ROUTES: readonly RouteDef[] = [
     lang: "en",
     kind: "guide",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {
@@ -72,7 +74,7 @@ export const ROUTES: readonly RouteDef[] = [
     lang: "en",
     kind: "guide",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {
@@ -85,7 +87,7 @@ export const ROUTES: readonly RouteDef[] = [
     lang: "en",
     kind: "guide",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {
@@ -98,7 +100,7 @@ export const ROUTES: readonly RouteDef[] = [
     lang: "mr",
     kind: "guide",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {
@@ -111,7 +113,7 @@ export const ROUTES: readonly RouteDef[] = [
     lang: "en",
     kind: "guide",
     published: PUBLISHED,
-    modified: PUBLISHED,
+    modified: MODIFIED,
     inSitemap: true,
   },
   {

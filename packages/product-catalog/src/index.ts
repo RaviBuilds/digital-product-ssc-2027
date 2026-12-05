@@ -15,23 +15,23 @@ const SSC_2027: Product = {
   id: "prod_ssc_2027",
   slug: "ssc-2027",
   domain: "ssc.phixl.online",
-  name: "SSC 2027 Marathi Study Planner",
+  name: "SSC 2027 Marathi + Semi-English Study Planner",
   description:
-    "A printable and mobile-friendly study planner for SSC 2027 students.",
+    "A printable and mobile-friendly study planner for SSC 2027 students, in two editions (Marathi Medium and Semi-English Medium) for one price.",
   pricePaise: 9900,
   currency: "INR",
   active: true,
-  currentRelease: "v1.1",
+  currentRelease: "v1.3",
   landing: {
-    eyebrow: "SSC 2027 · Marathi medium",
-    headline: "SSC 2027 Marathi Study Planner",
+    eyebrow: "SSC 2027 · Marathi medium + Semi-English medium",
+    headline: "SSC 2027 Marathi + Semi-English Study Planner",
     promise:
-      "One structured planner to organise your SSC 2027 preparation, available as an A4 print PDF, a phone-friendly PDF and a searchable HTML companion.",
-    coverAlt: "Placeholder cover for the SSC 2027 Marathi Study Planner",
+      "One purchase includes both editions: a Marathi Medium planner and a Semi-English Medium planner (Maths and Science labels in English). Each comes as an A4 print PDF, a phone-friendly PDF and a searchable HTML companion, 6 files in all.",
+    coverAlt: "Cover of the SSC 2027 Marathi + Semi-English Study Planner, both editions included",
     included: [
-      "A4 PDF planner for printing",
-      "Phone PDF planner for reading on a mobile screen",
-      "Searchable HTML companion that opens in any web browser",
+      "Marathi Medium edition: A4 PDF, Phone PDF and Searchable HTML",
+      "Semi-English Medium edition (Maths and Science in English): A4 PDF, Phone PDF and Searchable HTML",
+      "Both editions have the same exam dates, 52 A4 pages, 16 printable pages and 134 phone screens",
       "Instant secure download after payment is confirmed",
       "Your files sent to your verified email, attached when they fit and otherwise as secure download links",
     ],
@@ -59,11 +59,11 @@ const SSC_2027: Product = {
     ],
     howToUse: [
       "Verify your email and complete the secure payment.",
-      "Download the A4 PDF, the Phone PDF and the HTML companion from the confirmation page or your email.",
+      "Download all 6 files, grouped as Marathi Medium and Semi-English Medium, from the confirmation page or your email.",
       "Choose the path that fits you and follow the planner.",
     ],
     whoShouldBuy: [
-      "Students preparing for the SSC 2027 examinations.",
+      "Students preparing for the SSC 2027 examinations, in Marathi Medium or Semi-English Medium (Maths and Science in English).",
       "Parents who want a ready structure for their child's preparation.",
     ],
     languagePathDisclosure:
@@ -72,12 +72,17 @@ const SSC_2027: Product = {
       {
         question: "How do I receive the planner?",
         answer:
-          "After your payment is confirmed you can download all the files from the confirmation page. They are also emailed to the address you verified, attached when they fit and otherwise as secure links.",
+          "After your payment is confirmed you can download all 6 files (3 Marathi Medium and 3 Semi-English Medium) from the confirmation page. They are also emailed to the address you verified, attached when they fit and otherwise as secure links.",
       },
       {
         question: "How many times can I download each file?",
         answer:
           "Each file can be downloaded up to 10 times from your personal link, and every file is counted separately. Using up the downloads of one file does not affect the others. Your link stays valid for 72 hours. If you lose it or need more downloads, write to support and quote your order reference. Files you have already downloaded, and files attached to your email, stay with you.",
+      },
+      {
+        question: "What is the Semi-English edition?",
+        answer:
+          "It is the same planner for students who study Maths and Science in English. The exam dates, 52 A4 pages, 16 printable pages and 134 phone screens are identical. Maths and Science labels are in English, with Marathi glosses for parents on pages 3, 5 and 43. Both editions are included in the single purchase.",
       },
       {
         question: "Is this an official publication?",
@@ -95,18 +100,42 @@ const SSC_2027: Product = {
       label: "A4 PDF",
       fileName: "ssc-2027-planner-a4.pdf",
       contentType: "application/pdf",
+      edition: "mr",
     },
     {
       slug: "phone",
       label: "Phone PDF",
       fileName: "ssc-2027-planner-phone.pdf",
       contentType: "application/pdf",
+      edition: "mr",
     },
     {
       slug: "html",
       label: "Searchable HTML companion",
       fileName: "ssc-2027-planner-searchable.html",
       contentType: "text/html",
+      edition: "mr",
+    },
+    {
+      slug: "a4-semi",
+      label: "A4 PDF (Semi-English)",
+      fileName: "ssc-2027-planner-semi-english-a4.pdf",
+      contentType: "application/pdf",
+      edition: "semi",
+    },
+    {
+      slug: "phone-semi",
+      label: "Phone PDF (Semi-English)",
+      fileName: "ssc-2027-planner-semi-english-phone.pdf",
+      contentType: "application/pdf",
+      edition: "semi",
+    },
+    {
+      slug: "html-semi",
+      label: "Searchable HTML companion (Semi-English)",
+      fileName: "ssc-2027-planner-semi-english-searchable.html",
+      contentType: "text/html",
+      edition: "semi",
     },
   ],
   email: {
@@ -116,9 +145,9 @@ const SSC_2027: Product = {
     supportEmail: "write2ravi14@gmail.com",
   },
   seo: {
-    title: "SSC 2027 Marathi Study Planner | PHIXL",
+    title: "SSC 2027 Marathi + Semi-English Study Planner | PHIXL",
     description:
-      "SSC 2027 Marathi Study Planner as an A4 PDF and a phone PDF. Secure payment and instant download.",
+      "SSC 2027 Study Planner in Marathi Medium and Semi-English Medium: A4 PDF, phone PDF and searchable HTML for one price. Instant download.",
   },
 };
 

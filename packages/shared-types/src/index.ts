@@ -19,6 +19,12 @@ export interface ProductAsset {
   label: string;
   fileName: string;
   contentType: string;
+  /**
+   * Which edition of a bundle the file belongs to: "mr" = Marathi Medium, "semi" = Semi-English Medium.
+   * Omitted for single-edition products. Storage and the D1 schema do not need it: by convention the asset slug of a
+   * "semi" file ends in "-semi", and the Worker and storefront group downloads by that suffix.
+   */
+  edition?: "mr" | "semi";
 }
 
 export interface FaqItem {

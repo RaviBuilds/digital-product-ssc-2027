@@ -60,6 +60,11 @@ export const FAQS: Record<string, readonly FaqEntry[]> = {
         "Do not try to make it up. Continue with today's sessions and add the missed chapter to Sunday's planning for next week.",
     },
     {
+      question: "Is there a Semi-English version for students who study Maths and Science in English?",
+      answer:
+        "Yes. The PHIXL planner comes in a Marathi Medium edition and a Semi-English Medium edition. Both are included in one purchase and share the same exam dates. The Semi-English edition uses English Maths and Science labels, with Marathi notes for parents.",
+    },
+    {
       question: "Should I make my own timetable or use a ready one?",
       answer:
         "Either works if it gives fixed daily sessions and a weekly review. A ready plan saves the time and arguments spent deciding what to study each evening.",
@@ -115,6 +120,11 @@ export const FAQS: Record<string, readonly FaqEntry[]> = {
     {
       question: "आता सुरू केले तर उशीर झाला का?",
       answer: "नाही. कोणत्याही दिवशी सुरू करा. चालू आठवड्याच्या नियोजनापासून सुरुवात करा. मागे राहिलेले आठवडे भरून काढायची गरज नाही.",
+    },
+    {
+      question: "गणित आणि विज्ञान इंग्रजीतून शिकणाऱ्या Semi-English विद्यार्थ्यांसाठी आवृत्ती आहे का?",
+      answer:
+        "होय. PHIXL प्लॅनरची मराठी माध्यम आणि Semi-English माध्यम अशा दोन्ही आवृत्त्या एकाच खरेदीत मिळतात. परीक्षेच्या तारखा सारख्याच आहेत. Semi-English आवृत्तीत गणित व विज्ञानाची नावे इंग्रजीत असून पालकांसाठी मराठी अर्थ दिले आहेत.",
     },
     {
       question: "हे वेळापत्रक अधिकृत आहे का?",

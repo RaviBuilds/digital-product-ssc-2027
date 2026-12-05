@@ -7,6 +7,7 @@ import { MetaPixelRouteTracker } from "@/components/MetaPixelRouteTracker";
 import { GA_ID, googleTagBaseCode } from "@/lib/analytics";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { graph, organizationNode, websiteNode } from "@/lib/seo/schema";
+import { OG_IMAGE } from "@/lib/seo/ogImage";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,7 +24,7 @@ const devanagari = Noto_Sans_Devanagari({
 });
 
 const description =
-  "Day-by-day SSC 2027 Marathi medium study planner: A4 print PDF, phone PDF and searchable HTML companion mapped to the 2027 board timetable. Instant download.";
+  "Day-by-day SSC 2027 study planner in two editions, Marathi Medium and Semi-English Medium (Maths and Science in English): A4 print PDF, phone PDF and searchable HTML for one price. Instant download.";
 
 export const metadata: Metadata = {
   title: PRODUCT.seo.title,
@@ -35,22 +36,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "PHIXL",
-    title: "दहावी 2027 अभ्यास प्लॅनर | SSC 2027 Marathi Study Planner",
+    title: "दहावी 2027 अभ्यास प्लॅनर | SSC 2027 Marathi + Semi-English Study Planner",
     description,
-    images: [
-      {
-        url: "/cover-laptop.webp",
-        width: 2752,
-        height: 1536,
-        alt: "SSC 2027 Marathi Study Planner: A4 print PDF, phone PDF and searchable HTML",
-      },
-    ],
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: PRODUCT.seo.title,
     description,
-    images: ["/cover-laptop.webp"],
+    images: [OG_IMAGE.url],
   },
 };
 

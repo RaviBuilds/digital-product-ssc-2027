@@ -8,13 +8,14 @@ import { useLivePrice } from "./ProductContext";
 export function buildShareMessage(price: string, extraLine?: string): string {
   const url = `https://${PRODUCT.domain}`;
   return [
-    `SSC 2027 Marathi Study Planner (दहावी 2027 अभ्यास प्लॅनर) - ${price} one-time, no subscription.`,
+    `SSC 2027 Marathi + Semi-English Study Planner (दहावी 2027 अभ्यास प्लॅनर) - ${price} one-time, no subscription.`,
+    "- Both editions included: Marathi Medium + Semi-English Medium (6 files)",
     "- A4 printable (print only 16-17 pages) + Phone PDF + searchable HTML companion",
     "- Mapped to the 2027 Maharashtra Board timetable",
     "- Instant download + email copy",
     ...(extraLine ? [extraLine] : []),
     "",
-    `दहावी 2027 मराठी माध्यम अभ्यास प्लॅनर - ${price} एकदाच, सबस्क्रिप्शन नाही. A4 प्रिंट (फक्त 16-17 पाने) + फोन PDF + HTML साथीदार. 2027 च्या बोर्ड वेळापत्रकानुसार.`,
+    `दहावी 2027 अभ्यास प्लॅनर, मराठी + Semi-English दोन्ही आवृत्त्या - ${price} एकदाच, सबस्क्रिप्शन नाही. A4 प्रिंट (फक्त 16-17 पाने) + फोन PDF + HTML साथीदार. 2027 च्या बोर्ड वेळापत्रकानुसार.`,
     "",
     `${url}`,
     "Independent planner, not affiliated with MSBSHSE. / स्वतंत्र प्लॅनर, बोर्डाचे अधिकृत प्रकाशन नाही.",

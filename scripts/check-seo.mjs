@@ -12,6 +12,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ROUTES, SITE_URL } from "../lib/seo/routes.ts";
 import { assertScheduleMatchesPlanner } from "../lib/seo/examSchedule.ts";
+import { COVER_IMAGE, DESKTOP_IMAGE, OG_IMAGE_FILE } from "../lib/seo/images.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "out");
@@ -133,6 +134,28 @@ if (staging) {
       const ogUrl = tagAttr(html, /<meta property="og:url"[^>]*>/, "content");
       if (ogUrl !== `${SITE_URL}${r.path}`) fail(where, `og:url is "${ogUrl}", expected "${SITE_URL}${r.path}"`);
       if (!/<meta property="og:image"/.test(html)) fail(where, "missing og:image");
+      const ogImage = tagAttr(html, /<meta property="og:image"[^>]*>/, "content");
+      if (ogImage !== `${SITE_URL}${OG_IMAGE_FILE.src}`) fail(where, `og:image is "${ogImage}", expected "${SITE_URL}${OG_IMAGE_FILE.src}"`);
+      const twImage = tagAttr(html, /<meta name="twitter:image"[^>]*>/, "content");
+      if (twImage !== `${SITE_URL}${OG_IMAGE_FILE.src}`) fail(where, `twitter:image is "${twImage}", expected "${SITE_URL}${OG_IMAGE_FILE.src}"`);
+    }
+    if (r.kind === "home" || r.kind === "guide") {
+      if (!existsSync(join(out, OG_IMAGE_FILE.src.slice(1)))) fail(where, `OG image file missing in out/: ${OG_IMAGE_FILE.src}`);
+    }
+    if (r.kind === "home") {
+      if (!html.includes("Semi-English")) fail(where, 'home page does not mention "Semi-English"');
+      for (const img of [COVER_IMAGE.src, DESKTOP_IMAGE.src, OG_IMAGE_FILE.src]) {
+        if (!html.includes(img)) fail(where, `home HTML does not reference ${img}`);
+        if (!existsSync(join(out, img.slice(1)))) fail(where, `image file missing in out/: ${img}`);
+      }
+      const product = jsonLdBlocks(html).flatMap((b) => b["@graph"] ?? [b]).find((n) => n["@type"] === "Product");
+      const images = [product?.image ?? []].flat();
+      if (!/Semi-English/.test(product?.name ?? "")) fail(where, "Product JSON-LD name does not mention Semi-English");
+      for (const img of [OG_IMAGE_FILE.src, COVER_IMAGE.src]) if (!images.includes(`${SITE_URL}${img}`)) fail(where, `Product JSON-LD image is missing ${img}`);
+    }
+    // Superseded cover files and the staging folder must not be referenced anywhere in the built page.
+    for (const old of ["cover-laptop.webp", "cover-mobile.webp", "media/planner-cover.webp", "updated media", "updated%20media", "ssc-2027-study-planner"]) {
+      if (html.includes(old)) fail(where, `references removed image "${old}"`);
     }
     if (r.kind === "home" && !types.has("Product")) fail(where, "home page is missing Product JSON-LD");
     if (r.kind === "home" && !html.includes("₹99")) fail(where, "static HTML does not contain the price (₹99)");
