@@ -6,10 +6,9 @@ import { useT } from "./i18n";
 import { useLivePrice } from "./ProductContext";
 import { AiLabel } from "./ui";
 
-/** 16 s silent loop (about 1 MB) for the hero, and the full 44 s ad with sound (about 7 MB) loaded only on tap. */
-const TEASER_SRC = "/media/ssc-ad-teaser.mp4";
-const FULL_SRC = "/media/ssc-ad-full.mp4";
-export const VIDEO_POSTER = "/media/ssc-ad-poster.webp";
+/** One ad file with sound. Nothing is fetched until the visitor taps play (preload="none" everywhere). */
+const VIDEO_SRC = "/media/ssc-ad-drama.mp4";
+export const VIDEO_POSTER = "/media/ssc-planner-mother-booklet.webp";
 
 function PlayIcon({ className = "" }: { className?: string }) {
   return (
@@ -17,12 +16,6 @@ function PlayIcon({ className = "" }: { className?: string }) {
       <path d="M6.3 3.8a1 1 0 0 1 1.5-.86l8.4 5.2a1 1 0 0 1 0 1.72l-8.4 5.2a1 1 0 0 1-1.5-.86V3.8Z" />
     </svg>
   );
-}
-
-function wantsLessMotion(): boolean {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return reduce || connection?.saveData === true;
 }
 
 /** Full ad with sound in a modal. Opened by a tap, so browsers allow sound. Esc, backdrop or Close dismisses it. */
@@ -54,13 +47,13 @@ function VideoDialog({ onClose }: { onClose: () => void }) {
       <div className="flex h-full items-center justify-center p-3 sm:p-6">
         <div data-video-panel className="flex w-full max-w-[min(25rem,calc((100dvh-9.5rem)*0.5625))] flex-col gap-3">
           <video
-            src={FULL_SRC}
+            src={VIDEO_SRC}
             poster={VIDEO_POSTER}
             controls
             autoPlay
             playsInline
-            preload="auto"
-            className="aspect-[9/16] w-full rounded-2xl bg-black shadow-2xl"
+            preload="none"
+            className="aspect-[9/16] w-full rounded-2xl bg-black object-cover shadow-2xl"
           />
           <div className="flex items-center gap-2">
             <BuyButton size="md" arrow className="flex-1">
@@ -83,60 +76,29 @@ function VideoDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * Hero film. Plays a silent loop only while it is on screen, and never when the visitor asks for less motion
- * or has Data Saver on. The poster is the first frame, so nothing jumps when playback starts.
+ * Ad preview. Shows the poster only and fetches no video bytes (the file is large) until the visitor taps,
+ * which opens the film with sound in a modal.
  */
 export function HeroVideo({ className = "" }: { className?: string }) {
   const t = useT();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const allowLoop = useRef(false);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || wantsLessMotion()) return;
-    allowLoop.current = true;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          if (!video.getAttribute("src")) video.setAttribute("src", TEASER_SRC);
-          video.play().catch(() => {});
-        } else {
-          video.pause();
-        }
-      },
-      { threshold: 0.3 },
-    );
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, []);
-
-  const openFilm = () => {
-    videoRef.current?.pause();
-    setOpen(true);
-  };
-  const closeFilm = () => {
-    setOpen(false);
-    if (allowLoop.current) videoRef.current?.play().catch(() => {});
-  };
 
   return (
     <figure className={className}>
-      <div className="relative aspect-[9/16] overflow-hidden rounded-[1.1rem] bg-ink-900 shadow-photo ring-1 ring-ink-900/10 sm:rounded-[1.4rem]">
+      <div className="relative mx-auto aspect-[9/16] max-w-[340px] overflow-hidden rounded-[1.1rem] bg-ink-900 shadow-photo ring-1 ring-ink-900/10 sm:rounded-[1.4rem]">
         <video
-          ref={videoRef}
+          src={VIDEO_SRC}
           poster={VIDEO_POSTER}
           muted
-          loop
           playsInline
           preload="none"
           aria-hidden
           tabIndex={-1}
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover object-top"
         />
         <button
           type="button"
-          onClick={openFilm}
+          onClick={() => setOpen(true)}
           aria-label={t("Play the 44-second video with sound", "44 सेकंदांचा व्हिडिओ आवाजासह पाहा")}
           className="group absolute inset-0 flex items-end justify-center bg-linear-to-t from-ink-900/55 via-transparent to-transparent p-2.5 sm:p-4"
         >
@@ -155,7 +117,7 @@ export function HeroVideo({ className = "" }: { className?: string }) {
       <figcaption>
         <AiLabel className="mt-2 block text-ink/55" />
       </figcaption>
-      {open && <VideoDialog onClose={closeFilm} />}
+      {open && <VideoDialog onClose={() => setOpen(false)} />}
     </figure>
   );
 }

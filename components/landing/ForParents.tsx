@@ -60,16 +60,15 @@ export function ForParents() {
           <div className="-rotate-[1.5deg] bg-white p-2 shadow-photo ring-1 ring-ink-900/5 sm:p-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/media/parent-with-son.webp"
-              alt={t(
-                "A mother looks on as her son works through his planner pages at the study table",
-                "अभ्यासाच्या टेबलावर मुलगा प्लॅनरची पाने भरतोय आणि आई सोबत आहे",
-              )}
-              width={720}
-              height={1160}
+              src="/media/ssc-planner-weekly-routine.webp"
+              srcSet="/media/ssc-planner-weekly-routine-480.webp 480w, /media/ssc-planner-weekly-routine.webp 900w"
+              sizes="(max-width: 768px) 100vw, 450px"
+              alt="Mother and 10th grade daughter planning weekly SSC 2027 study schedule"
+              width={900}
+              height={1200}
               loading="lazy"
               decoding="async"
-              className="aspect-[4/5] w-full object-cover object-[50%_28%] md:aspect-[720/1000]"
+              className="aspect-[3/4] w-full rounded-2xl object-cover object-top"
             />
           </div>
           <figcaption className="mt-4 flex items-baseline justify-between gap-3 px-1">

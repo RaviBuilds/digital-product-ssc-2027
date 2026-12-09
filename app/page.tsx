@@ -4,6 +4,7 @@ import { HomeFrame } from "@/components/landing/HomeFrame";
 import { homeFontVariables } from "@/components/landing/fonts";
 import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
+import { AdShowcase } from "@/components/landing/AdShowcase";
 import { Metrics } from "@/components/landing/Metrics";
 import { Evenings } from "@/components/landing/Evenings";
 import { ForParents } from "@/components/landing/ForParents";
@@ -40,6 +41,7 @@ export default function Home() {
         <div className="flex flex-1 flex-col pb-20 md:pb-0">
           <Shell header={false}>
             <Hero />
+            <AdShowcase />
             <Metrics />
             <Evenings />
             <ForParents />

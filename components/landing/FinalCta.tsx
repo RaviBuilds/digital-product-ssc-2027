@@ -52,19 +52,18 @@ export function FinalCta() {
           </div>
 
           <figure className="col-start-1 row-start-2 min-w-0 md:col-span-5 md:col-start-1 md:row-span-3 md:row-start-1 md:self-center">
-            <div className="overflow-hidden rounded-[1.1rem] ring-1 ring-cream/15 md:mr-auto md:max-w-[22rem] md:rounded-[1.4rem]">
+            <div className="overflow-hidden rounded-2xl ring-1 ring-cream/15 md:mr-auto md:max-w-[22rem]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/media/mother-with-planner.webp"
-                alt={t(
-                  "A mother holds the printed दहावी 2027 अभ्यास प्लॅनर and smiles",
-                  "हातात छापील दहावी 2027 अभ्यास प्लॅनर घेतलेली हसरी आई",
-                )}
-                width={498}
-                height={885}
+                src="/media/ssc-planner-mother-booklet.webp"
+                srcSet="/media/ssc-planner-mother-booklet-480.webp 480w, /media/ssc-planner-mother-booklet.webp 900w"
+                sizes="(max-width: 768px) 100vw, 420px"
+                alt="Mother holding printed A4 SSC 2027 Study Planner booklet"
+                width={900}
+                height={1200}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[9/16] w-full object-cover"
+                className="aspect-[3/4] w-full rounded-2xl object-cover object-top"
               />
             </div>
             <figcaption>

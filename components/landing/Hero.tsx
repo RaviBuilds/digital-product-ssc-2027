@@ -1,12 +1,10 @@
 "use client";
 
 import { BuyButton } from "./BuyButton";
-import { HeroVideo } from "./HeroVideo";
 import { useT } from "./i18n";
 import { PriceBlock } from "./Price";
 import { useLivePrice } from "./ProductContext";
 import { Container, Tick } from "./ui";
-import { COVER_IMAGE, IMAGE_ALT } from "@/lib/seo/images";
 
 export function Hero() {
   const t = useT();
@@ -51,28 +49,22 @@ export function Hero() {
           </p>
         </div>
 
-        {/* Film: beside the offer on phones, in its own column on desktop */}
+        {/* Photo: beside the offer on phones, in its own column on desktop. The LCP element, so it loads eagerly. */}
         <div className="col-start-1 row-start-2 min-w-0 lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1 lg:self-center">
-          <div className="relative lg:ml-auto lg:max-w-[21.5rem]">
-            <HeroVideo />
+          <div className="lg:ml-auto lg:max-w-[30rem]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={COVER_IMAGE.src}
-              alt={IMAGE_ALT.cover}
-              width={COVER_IMAGE.width}
-              height={COVER_IMAGE.height}
+              src="/media/ssc-planner-hero-family.webp"
+              srcSet="/media/ssc-planner-hero-family-480.webp 480w, /media/ssc-planner-hero-family.webp 960w"
+              sizes="(max-width: 768px) 100vw, 480px"
+              alt="Maharashtrian family studying calmly with SSC 2027 Study Planner"
+              width={960}
+              height={1280}
+              loading="eager"
+              fetchPriority="high"
               decoding="async"
-              loading="lazy"
-              fetchPriority="low"
-              className="pointer-events-none absolute -left-24 bottom-20 hidden w-40 -rotate-[7deg] rounded-[3px] shadow-photo ring-1 ring-ink-900/10 lg:block xl:-left-28 xl:w-44"
+              className="aspect-[3/4] w-full rounded-2xl object-cover object-top shadow-photo ring-1 ring-ink-900/10"
             />
-            <p aria-hidden className="absolute -left-44 top-16 hidden w-40 -rotate-[5deg] font-hand text-lg leading-snug text-ink-900/70 xl:block">
-              {t("See how it works, in 44 seconds", "44 सेकंदात पाहा, प्लॅनर कसा वापरायचा")}
-              <svg viewBox="0 0 90 46" className="mt-1 ml-16 h-10 w-20 text-ink-900/60" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 6c18 2 40 12 56 30" />
-                <path d="M47 36.5 61 37l-1.8-13.6" />
-              </svg>
-            </p>
           </div>
         </div>
 
