@@ -14,7 +14,7 @@ export function AdShowcase() {
         <div className="relative mx-auto max-w-[340px]">
           <HeroVideo />
           <p aria-hidden className="absolute -left-44 top-16 hidden w-40 -rotate-[5deg] font-hand text-lg leading-snug text-ink-900/70 xl:block">
-            {t("See how it works, in 44 seconds", "44 सेकंदात पाहा, प्लॅनर कसा वापरायचा")}
+            {t("See how it works, in 59 seconds", "59 सेकंदात पाहा, प्लॅनर कसा वापरायचा")}
             <svg viewBox="0 0 90 46" className="mt-1 ml-16 h-10 w-20 text-ink-900/60" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4 6c18 2 40 12 56 30" />
               <path d="M47 36.5 61 37l-1.8-13.6" />

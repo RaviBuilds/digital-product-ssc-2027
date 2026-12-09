@@ -37,7 +37,7 @@ function VideoDialog({ onClose }: { onClose: () => void }) {
   return (
     <dialog
       ref={ref}
-      aria-label={t("How the planner works, 44-second video", "प्लॅनर कसा वापरायचा, 44 सेकंदांचा व्हिडिओ")}
+      aria-label={t("How the planner works, 59-second video", "प्लॅनर कसा वापरायचा, 59 सेकंदांचा व्हिडिओ")}
       onClose={onClose}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest("[data-video-panel]")) ref.current?.close();
@@ -99,7 +99,7 @@ export function HeroVideo({ className = "" }: { className?: string }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={t("Play the 44-second video with sound", "44 सेकंदांचा व्हिडिओ आवाजासह पाहा")}
+          aria-label={t("Play the 59-second video with sound", "59 सेकंदांचा व्हिडिओ आवाजासह पाहा")}
           className="group absolute inset-0 flex items-end justify-center bg-linear-to-t from-ink-900/55 via-transparent to-transparent p-2.5 sm:p-4"
         >
           <span className="inline-flex items-center gap-2 rounded-full bg-cream py-1.5 pl-1.5 pr-3.5 text-[0.8125rem] font-bold leading-none text-ink-900 shadow-lg transition group-hover:scale-[1.03] sm:text-[0.9375rem]">
@@ -110,7 +110,7 @@ export function HeroVideo({ className = "" }: { className?: string }) {
               <span className="sm:hidden">{t("Watch", "पाहा")}</span>
               <span className="hidden sm:inline">{t("Watch with sound", "आवाजासह पाहा")}</span>
             </span>
-            <span className="pt-0.5 font-medium text-ink-900/55">0:44</span>
+            <span className="pt-0.5 font-medium text-ink-900/55">0:59</span>
           </span>
         </button>
       </div>
