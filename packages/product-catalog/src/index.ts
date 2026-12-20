@@ -18,7 +18,7 @@ const SSC_2027: Product = {
   name: "SSC 2027 Marathi + Semi-English Study Planner",
   description:
     "A printable and mobile-friendly study planner for SSC 2027 students, in two editions (Marathi Medium and Semi-English Medium) for one price.",
-  pricePaise: 9900,
+  pricePaise: 14900,
   currency: "INR",
   active: true,
   currentRelease: "v1.3",

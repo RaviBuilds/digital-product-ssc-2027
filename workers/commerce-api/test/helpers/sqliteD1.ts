@@ -132,7 +132,7 @@ export function seedSscProduct(
   sqlite
     .prepare(
       `INSERT INTO products (id, slug, domain, name, description, price_paise, currency, active, current_release, config_json)
-       VALUES (?, ?, ?, ?, ?, 9900, 'INR', ?, 'v1.1', ?)`,
+       VALUES (?, ?, ?, ?, ?, 14900, 'INR', ?, 'v1.1', ?)`,
     )
     .run(
       "prod_ssc_2027",

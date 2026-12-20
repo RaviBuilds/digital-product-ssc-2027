@@ -19,7 +19,7 @@ const get = (path, origin) =>
 const res = await get("/v1/products/ssc-2027", "http://localhost:3000");
 const body = await res.json();
 check("GET /v1/products/ssc-2027 returns 200", res.status === 200, String(res.status));
-check("amount is 9900 paise", body.pricePaise === 9900, String(body.pricePaise));
+check("amount is 14900 paise", body.pricePaise === 14900, String(body.pricePaise));
 check("currency is INR", body.currency === "INR", body.currency);
 check("current release is v1.3", body.currentRelease === "v1.3", body.currentRelease);
 check(

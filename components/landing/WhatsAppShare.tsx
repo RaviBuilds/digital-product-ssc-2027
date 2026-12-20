@@ -44,7 +44,7 @@ export function WhatsAppShare({
 }) {
   const t = useT();
   const livePrice = useLivePrice();
-  const href = `https://wa.me/?text=${encodeURIComponent(buildShareMessage(livePrice ?? "₹99", extraLine))}`;
+  const href = `https://wa.me/?text=${encodeURIComponent(buildShareMessage(livePrice ?? "₹149", extraLine))}`;
   return (
     <a
       href={href}

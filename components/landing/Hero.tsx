@@ -43,8 +43,8 @@ export function Hero() {
           </h1>
           <p className="mt-4 max-w-xl text-[1.0625rem] leading-relaxed text-ink sm:mt-5 sm:text-xl">
             {t(
-              "A day-by-day SSC 2027 planner, set to the Board's 2027 timetable. One ₹99 purchase includes both editions: Marathi Medium and Semi-English Medium (Maths and Science in English). Print 16 pages and every day up to the last paper is mapped out.",
-              "दहावी 2027 साठी दिवसावार अभ्यास प्लॅनर, बोर्डाच्या 2027 वेळापत्रकानुसार. एकाच ₹99 मध्ये दोन्ही आवृत्त्या: मराठी माध्यम आणि Semi-English माध्यम (गणित व विज्ञान इंग्रजीत). फक्त 16 पाने प्रिंट करा, शेवटच्या पेपरपर्यंत रोजचे काम ठरलेले.",
+              "A day-by-day SSC 2027 planner, set to the Board's 2027 timetable. One ₹149 purchase includes both editions: Marathi Medium and Semi-English Medium (Maths and Science in English). Print 16 pages and every day up to the last paper is mapped out.",
+              "दहावी 2027 साठी दिवसावार अभ्यास प्लॅनर, बोर्डाच्या 2027 वेळापत्रकानुसार. एकाच ₹149 मध्ये दोन्ही आवृत्त्या: मराठी माध्यम आणि Semi-English माध्यम (गणित व विज्ञान इंग्रजीत). फक्त 16 पाने प्रिंट करा, शेवटच्या पेपरपर्यंत रोजचे काम ठरलेले.",
             )}
           </p>
         </div>

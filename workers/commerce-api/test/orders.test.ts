@@ -125,7 +125,7 @@ describe("POST /v1/orders: success path", () => {
     const body = JSON.parse(text);
 
     expect(s.rz.calls.create).toHaveLength(1);
-    expect(s.rz.calls.create[0].amountPaise).toBe(9900);
+    expect(s.rz.calls.create[0].amountPaise).toBe(14900);
     expect(Number.isInteger(s.rz.calls.create[0].amountPaise)).toBe(true);
     expect(s.rz.calls.create[0].receipt).toMatch(/^PHX-[0-9A-Z]{20}$/);
     // Normalised phone and email travel in the Razorpay order notes.
@@ -140,7 +140,7 @@ describe("POST /v1/orders: success path", () => {
       orderReference: s.rz.calls.create[0].receipt,
       razorpayOrderId: "order_Test1",
       keyId: KEY_ID,
-      amountPaise: 9900,
+      amountPaise: 14900,
       currency: "INR",
       productName: "SSC 2027 Marathi Study Planner",
       email: EMAIL,
@@ -202,7 +202,7 @@ describe("POST /v1/orders: success path", () => {
       release_version: "v1.1",
       customer_email: EMAIL,
       customer_phone: PHONE_E164,
-      amount_paise: 9900,
+      amount_paise: 14900,
       currency: "INR",
       status: "created",
       idempotency_key: KEY,
@@ -520,7 +520,7 @@ describe("POST /v1/payments/callback", () => {
       razorpay_order_id: o.razorpayOrderId,
       status: "callback_received",
       signature_verified: 0,
-      amount_paise: 9900,
+      amount_paise: 14900,
       captured_at: null,
     });
     expect(s.rows("SELECT * FROM download_tokens")).toHaveLength(0);

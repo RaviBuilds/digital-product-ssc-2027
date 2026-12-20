@@ -158,7 +158,7 @@ if (staging) {
       if (html.includes(old)) fail(where, `references removed image "${old}"`);
     }
     if (r.kind === "home" && !types.has("Product")) fail(where, "home page is missing Product JSON-LD");
-    if (r.kind === "home" && !html.includes("₹99")) fail(where, "static HTML does not contain the price (₹99)");
+    if (r.kind === "home" && !html.includes("₹149")) fail(where, "static HTML does not contain the price (₹149)");
     if (r.kind === "guide") {
       for (const t of ["Article", "BreadcrumbList", "FAQPage"]) if (!types.has(t)) fail(where, `missing ${t} JSON-LD`);
       const faqBlock = blocks.flatMap((b) => b["@graph"] ?? [b]).find((n) => n["@type"] === "FAQPage");

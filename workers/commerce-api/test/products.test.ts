@@ -52,7 +52,7 @@ const ssc = (over: Partial<FakeProduct> = {}): FakeProduct => ({
   domain: "ssc.phixl.online",
   name: "SSC 2027 Marathi Study Planner",
   description: "d",
-  price_paise: 9900,
+  price_paise: 14900,
   currency: "INR",
   active: 1,
   current_release: "v1.1",

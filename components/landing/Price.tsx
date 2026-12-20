@@ -34,7 +34,7 @@ export function PriceBlock({ tone = "light", className = "" }: { tone?: "light" 
     );
   }
 
-  // While the API call is in flight, show the catalogue price so "₹99" is already in the static HTML and on slow phones. The API still decides the real charge at checkout.
+  // While the API call is in flight, show the catalogue price so "₹149" is already in the static HTML and on slow phones. The API still decides the real charge at checkout.
   const paise = store.status === "ready" ? store.product.pricePaise : PRODUCT.pricePaise;
   const underRupeeADay = paise / PLAN_DAYS < 100;
   return (

@@ -136,7 +136,7 @@ export default function Page() {
 
       <Callout title="Studying Maths and Science in English? Semi-English edition included">
         Semi-English students get the same dates and the same 52-page plan with English labels for Maths and Science, plus Marathi notes for parents on pages 3, 5 and 43.
-        Both editions come in the one ₹99 purchase.
+        Both editions come in the one ₹149 purchase.
       </Callout>
 
       <H2>Starting late? December, January or February</H2>
